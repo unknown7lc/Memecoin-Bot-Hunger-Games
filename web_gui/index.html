@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hyperliquid 100-Bot Hunger Games Arena</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">🏹</div>
+      <div>
+        <h1>HYPERLIQUID HUNGER GAMES</h1>
+        <p class="subtitle">100 AI Meme Coin Perp Bots &bull; ₹2,000 (~$21.50 USDC) Parity &bull; Single Elimination</p>
+      </div>
+    </div>
+
+    <div class="hud-stats">
+      <div class="hud-pill">
+        <span class="hud-label">PHASE / ROUND</span>
+        <span class="hud-val" id="hud-round">--</span>
+      </div>
+      <div class="hud-pill">
+        <span class="hud-label">ROUND TIMER</span>
+        <span class="hud-val mono" id="hud-timer">--:--</span>
+      </div>
+      <div class="hud-pill">
+        <span class="hud-label">SURVIVORS</span>
+        <span class="hud-val" id="hud-alive">-- / 100</span>
+      </div>
+      <div class="hud-pill">
+        <span class="hud-label">FALLEN 💀</span>
+        <span class="hud-val danger" id="hud-dead">0</span>
+      </div>
+      <div class="hud-pill conn-pill" id="conn-badge">
+        <span class="dot"></span>
+        <span id="conn-text">CONNECTING</span>
+      </div>
+    </div>
+  </header>
+
+  <section id="champion-banner" class="champion-banner hidden">
+    <div class="champ-crown">👑 SOLE SURVIVOR &amp; LIVE HYPERLIQUID CHAMPION</div>
+    <div class="champ-main">
+      <span id="champ-name" class="champ-name">--</span>
+      <span id="champ-meta" class="champ-meta">--</span>
+      <button id="champ-inspect-btn" class="btn-gold">Inspect Champion Strategy</button>
+    </div>
+  </section>
+
+  <nav class="view-tabs">
+    <div class="tabs-left">
+      <button class="tab-btn active" data-tab="bracket">⚔️ 64-Bot Bracket</button>
+      <button class="tab-btn" data-tab="leaderboard">📊 Leaderboard (1–100)</button>
+      <button class="tab-btn" data-tab="trades">⚡ Live Positions &amp; Trades</button>
+    </div>
+    <div class="tabs-right">
+      <label class="api-config">
+        <span>API:</span>
+        <input type="text" id="api-url-input" placeholder="Auto (same origin)" />
+        <button id="api-save-btn" class="btn-sm">Connect</button>
+      </label>
+    </div>
+  </nav>
+
+  <main class="arena-layout">
+    <section class="main-stage">
+      <!-- BRACKET VIEW -->
+      <div id="tab-bracket" class="tab-panel active">
+        <div class="panel-header">
+          <div>
+            <h2 id="bracket-title">64-Bot Single-Elimination Bracket</h2>
+            <p class="muted" id="bracket-subtitle">Standard seeding (#1 vs #64). Every survivor resets to ₹2,000 (~$21.50 USDC) per round.</p>
+          </div>
+          <div class="bracket-controls">
+            <button id="zoom-fit-btn" class="btn-sm">Compact View</button>
+          </div>
+        </div>
+        <div id="bracket-scroll" class="bracket-scroll">
+          <div id="bracket-tree" class="bracket-tree"></div>
+        </div>
+      </div>
+
+      <!-- LEADERBOARD VIEW -->
+      <div id="tab-leaderboard" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Preliminary &amp; Arena Leaderboard (1–100)</h2>
+            <p class="muted">Click any bot row to inspect its strategy JSON, open positions, and trade history.</p>
+          </div>
+          <div class="filters">
+            <input type="text" id="search-bot" placeholder="Search bot name..." />
+            <select id="filter-archetype">
+              <option value="ALL">All Archetypes</option>
+              <option value="momentum_breakout">Momentum Breakout</option>
+              <option value="rsi_bollinger_reversion">RSI/BB Reversion</option>
+              <option value="volatility_volume_spike">Vol Spike</option>
+              <option value="ema_crossover_trend">EMA Crossover</option>
+              <option value="funding_liquidation_fade">Funding Fade</option>
+            </select>
+            <select id="filter-status">
+              <option value="ALL">All Statuses</option>
+              <option value="ALIVE">ALIVE</option>
+              <option value="ELIMINATED">ELIMINATED</option>
+              <option value="LIQUIDATED">LIQUIDATED 💀</option>
+              <option value="CHAMPION">CHAMPION 👑</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="arena-table">
+            <thead>
+              <tr>
+                <th data-sort="rank"># / Seed</th>
+                <th data-sort="name">Bot Name</th>
+                <th data-sort="archetype">Archetype</th>
+                <th data-sort="winrate">Win Rate</th>
+                <th data-sort="ls">L / S</th>
+                <th data-sort="lev">Max Lev</th>
+                <th data-sort="equity">Balance (₹ / USDC)</th>
+                <th data-sort="pnl">PnL %</th>
+                <th>Curve</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="leaderboard-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- LIVE POSITIONS & TRADES VIEW -->
+      <div id="tab-trades" class="tab-panel">
+        <div class="split-grid">
+          <div>
+            <div class="panel-header">
+              <h2>Open Positions (<span id="open-pos-count">0</span>)</h2>
+            </div>
+            <div class="table-wrap">
+              <table class="arena-table compact">
+                <thead>
+                  <tr>
+                    <th>Bot</th>
+                    <th>Asset</th>
+                    <th>Side</th>
+                    <th>Lev</th>
+                    <th>Entry</th>
+                    <th>Liq Px</th>
+                    <th>uPnL (₹ / $)</th>
+                  </tr>
+                </thead>
+                <tbody id="positions-body"></tbody>
+              </table>
+            </div>
+          </div>
+          <div>
+            <div class="panel-header">
+              <h2>Recent Fills &amp; Liquidations</h2>
+            </div>
+            <div class="table-wrap">
+              <table class="arena-table compact">
+                <thead>
+                  <tr>
+                    <th>Bot</th>
+                    <th>Action</th>
+                    <th>Asset</th>
+                    <th>Side</th>
+                    <th>PnL</th>
+                    <th>Reason</th>
+                  </tr>
+                </thead>
+                <tbody id="trades-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SIDEBAR: LIVE MARKET & KILL FEED -->
+    <aside class="sidebar">
+      <div class="side-card">
+        <div class="side-header">
+          <h3>📈 Meme Coin Perps</h3>
+          <span class="badge-live">HYPERLIQUID</span>
+        </div>
+        <div id="market-ticker" class="market-list"></div>
+      </div>
+
+      <div class="side-card cannon-card">
+        <div class="side-header">
+          <h3>💥 Hunger Games Cannon</h3>
+          <span class="muted">LIVE KILL FEED</span>
+        </div>
+        <div id="kill-feed" class="kill-feed"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- BOT INSPECTOR MODAL -->
+  <div id="bot-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" id="modal-backdrop"></div>
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <div>
+          <div class="modal-title-row">
+            <h2 id="modal-bot-name">Bot Name</h2>
+            <span id="modal-bot-status" class="status-badge">ALIVE</span>
+          </div>
+          <p id="modal-bot-sub" class="muted">--</p>
+        </div>
+        <button id="modal-close" class="close-btn">&times;</button>
+      </div>
+
+      <div class="modal-metrics">
+        <div class="metric-box">
+          <span class="label">EQUITY</span>
+          <span id="modal-equity" class="value">--</span>
+        </div>
+        <div class="metric-box">
+          <span class="label">PNL %</span>
+          <span id="modal-pnl" class="value">--</span>
+        </div>
+        <div class="metric-box">
+          <span class="label">WINS / LOSSES</span>
+          <span id="modal-wl" class="value">--</span>
+        </div>
+        <div class="metric-box">
+          <span class="label">LONG / SHORT</span>
+          <span id="modal-ls" class="value">--</span>
+        </div>
+      </div>
+
+      <div class="modal-section">
+        <h4>Equity Curve (USDC)</h4>
+        <div id="modal-sparkline" class="modal-chart"></div>
+      </div>
+
+      <div class="modal-section">
+        <h4>Open Positions</h4>
+        <div id="modal-positions" class="modal-table-box"></div>
+      </div>
+
+      <div class="modal-two-col">
+        <div class="modal-section">
+          <h4>Strategy JSON</h4>
+          <pre id="modal-json" class="json-box"></pre>
+        </div>
+        <div class="modal-section">
+          <h4>Recent Trade History</h4>
+          <div id="modal-trades" class="modal-trades-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

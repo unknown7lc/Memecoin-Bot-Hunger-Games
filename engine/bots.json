@@ -1,0 +1,3010 @@
+[
+  {
+    "id": 1,
+    "name": "ViperScalp",
+    "archetype": "momentum_breakout",
+    "timeframe": "5m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "kBONK",
+      "MEME",
+      "kPEPE",
+      "DOGE",
+      "MELANIA",
+      "kSHIB",
+      "MOODENG"
+    ],
+    "preferred_leverage": 3,
+    "position_size_pct": 65.79,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 3.81,
+    "take_profit_pct": 6.18,
+    "trailing_stop_pct": 2.06,
+    "max_open_positions": 1,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "lookback_bars": 13,
+      "breakout_buffer_pct": 0.336,
+      "min_vol_ratio": 2.08,
+      "cooldown_sec": 60
+    },
+    "thesis": "Chases confirmed 1m/3m/5m range breakouts Long or Short while blocking vertical pump-and-dump spikes."
+  },
+  {
+    "id": 2,
+    "name": "PepeReaper",
+    "archetype": "momentum_breakout",
+    "timeframe": "1m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "POPCAT",
+      "SPX",
+      "WIF",
+      "kSHIB",
+      "MOODENG",
+      "FARTCOIN"
+    ],
+    "preferred_leverage": 7,
+    "position_size_pct": 40.3,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 8.93,
+    "take_profit_pct": 23.34,
+    "trailing_stop_pct": 5.04,
+    "max_open_positions": 2,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "lookback_bars": 10,
+      "breakout_buffer_pct": 0.202,
+      "min_vol_ratio": 1.6,
+      "cooldown_sec": 45
+    },
+    "thesis": "Chases confirmed 1m/3m/5m range breakouts Long or Short while blocking vertical pump-and-dump spikes."
+  },
+  {
+    "id": 3,
+    "name": "RugDodger",
+    "archetype": "momentum_breakout",
+    "timeframe": "1m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "PNUT",
+      "TRUMP",
+      "kBONK",
+      "DOGE",
+      "POPCAT",
+      "kSHIB",
+      "WIF"
+    ],
+    "preferred_leverage": 6,
+    "position_size_pct": 54.49,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 9.78,
+    "take_profit_pct": 19.62,
+    "trailing_stop_pct": 7.05,
+    "max_open_positions": 2,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "lookback_bars": 12,
+      "breakout_buffer_pct": 0.397,
+      "min_vol_ratio": 1.63,
+      "cooldown_sec": 60
+    },
+    "thesis": "Chases confirmed 1m/3m/5m range breakouts Long or Short while blocking vertical pump-and-dump spikes."
+  },
+  {
+    "id": 4,
+    "name": "LeverageGoblin",
+    "archetype": "momentum_breakout",
+    "timeframe": "1m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "FARTCOIN",
+      "PUMP",
+      "USELESS",
+      "CASHCAT",
+      "TRUMP",
+      "WIF",
+      "POPCAT"
+    ],
+    "preferred_leverage": 5,
+    "position_size_pct": 36.52,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 3.99,
+    "take_profit_pct": 11.57,
+    "trailing_stop_pct": 3.03,
+    "max_open_positions": 1,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "lookback_bars": 19,
+      "breakout_buffer_pct": 0.387,
+      "min_vol_ratio": 2.19,
+      "cooldown_sec": 30
+    },
+    "thesis": "Chases confirmed 1m/3m/5m range breakouts Long or Short while blocking vertical pump-and-dump spikes."
+  },
+  {
+    "id": 5,
+    "name": "MeanRevertMax",
+    "archetype": "momentum_breakout",
+    "timeframe": "3m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "MELANIA",
+      "MOODENG",
+      "TURBO",
+      "kBONK"
+    ],
+    "preferred_leverage": 5,
+    "position_size_pct": 28.64,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 9.29,
+    "take_profit_pct": 21.44,
+    "trailing_stop_pct": 7.31,
+    "max_open_positions": 2,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "lookback_bars": 12,
+      "breakout_buffer_pct": 0.149,
+      "min_vol_ratio": 1.89,
+      "cooldown_sec": 45
+    },
+    "thesis": "Chases confirmed 1m/3m/5m range breakouts Long or Short while blocking vertical pump-and-dump spikes."
+  },
+  {
+    "id": 6,
+    "name": "GammaCrusher",
+    "archetype": "momentum_breakout",
+    "timeframe": "3m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "MEME",
+      "kBONK",
+      "MOODENG",
+      "TRUMP"
+    ],
+    "preferred_leverage": 4,
+    "position_size_pct": 53.02,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 2.55,
+    "take_profit_pct": 3.76,
+    "trailing_stop_pct": 1.39,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "lookback_bars": 15,
+      "breakout_buffer_pct": 0.438,
+      "min_vol_ratio": 2.31,
+      "cooldown_sec": 20
+    },
+    "thesis": "Chases confirmed 1m/3m/5m range breakouts Long or Short while blocking vertical pump-and-dump spikes."
+  },
+  {
+    "id": 7,
+    "name": "MambaMatrix",
+    "archetype": "momentum_breakout",
+    "timeframe": "3m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "CASHCAT",
+      "FARTCOIN",
+      "kSHIB",
+      "MEME",
+      "POPCAT"
+    ],
+    "preferred_leverage": 5,
+    "position_size_pct": 31.14,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 5.37,
+    "take_profit_pct": 11.42,
+    "trailing_stop_pct": 4.73,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "lookback_bars": 13,
+      "breakout_buffer_pct": 0.111,
+      "min_vol_ratio": 2.17,
+      "cooldown_sec": 90
+    },
+    "thesis": "Chases confirmed 1m/3m/5m range breakouts Long or Short while blocking vertical pump-and-dump spikes."
+  },
+  {
+    "id": 8,
+    "name": "SigmaGuard",
+    "archetype": "momentum_breakout",
+    "timeframe": "3m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "PUMP",
+      "kBONK",
+      "CASHCAT"
+    ],
+    "preferred_leverage": 3,
+    "position_size_pct": 76.1,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 9.01,
+    "take_profit_pct": 24.6,
+    "trailing_stop_pct": 5.61,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "lookback_bars": 10,
+      "breakout_buffer_pct": 0.441,
+      "min_vol_ratio": 1.85,
+      "cooldown_sec": 30
+    },
+    "thesis": "Chases confirmed 1m/3m/5m range breakouts Long or Short while blocking vertical pump-and-dump spikes."
+  },
+  {
+    "id": 9,
+    "name": "WifProwler",
+    "archetype": "momentum_breakout",
+    "timeframe": "5m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "PENGU",
+      "MOODENG",
+      "PNUT",
+      "PUMP"
+    ],
+    "preferred_leverage": 5,
+    "position_size_pct": 54.02,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 6.77,
+    "take_profit_pct": 19.92,
+    "trailing_stop_pct": 5.9,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "lookback_bars": 8,
+      "breakout_buffer_pct": 0.149,
+      "min_vol_ratio": 1.19,
+      "cooldown_sec": 20
+    },
+    "thesis": "Chases confirmed 1m/3m/5m range breakouts Long or Short while blocking vertical pump-and-dump spikes."
+  },
+  {
+    "id": 10,
+    "name": "GammaBreaker",
+    "archetype": "momentum_breakout",
+    "timeframe": "1m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "CASHCAT",
+      "PUMP",
+      "SPX"
+    ],
+    "preferred_leverage": 8,
+    "position_size_pct": 59.71,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 3.68,
+    "take_profit_pct": 10.48,
+    "trailing_stop_pct": 3.11,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "lookback_bars": 13,
+      "breakout_buffer_pct": 0.266,
+      "min_vol_ratio": 2.11,
+      "cooldown_sec": 90
+    },
+    "thesis": "Chases confirmed 1m/3m/5m range breakouts Long or Short while blocking vertical pump-and-dump spikes."
+  },
+  {
+    "id": 11,
+    "name": "DeltaProwler",
+    "archetype": "momentum_breakout",
+    "timeframe": "1m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "TURBO",
+      "kPEPE",
+      "kSHIB",
+      "DOGE",
+      "TRUMP",
+      "PNUT"
+    ],
+    "preferred_leverage": 10,
+    "position_size_pct": 47.39,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 2.57,
+    "take_profit_pct": 6.31,
+    "trailing_stop_pct": 1.65,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "lookback_bars": 10,
+      "breakout_buffer_pct": 0.149,
+      "min_vol_ratio": 1.37,
+      "cooldown_sec": 60
+    },
+    "thesis": "Chases confirmed 1m/3m/5m range breakouts Long or Short while blocking vertical pump-and-dump spikes."
+  },
+  {
+    "id": 12,
+    "name": "IronBot",
+    "archetype": "momentum_breakout",
+    "timeframe": "3m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "kPEPE",
+      "DOGE",
+      "kBONK"
+    ],
+    "preferred_leverage": 4,
+    "position_size_pct": 73.1,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 2.42,
+    "take_profit_pct": 6.52,
+    "trailing_stop_pct": 2.04,
+    "max_open_positions": 1,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "lookback_bars": 10,
+      "breakout_buffer_pct": 0.213,
+      "min_vol_ratio": 1.77,
+      "cooldown_sec": 60
+    },
+    "thesis": "Chases confirmed 1m/3m/5m range breakouts Long or Short while blocking vertical pump-and-dump spikes."
+  },
+  {
+    "id": 13,
+    "name": "LeverageQuant",
+    "archetype": "momentum_breakout",
+    "timeframe": "3m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "MELANIA",
+      "WIF",
+      "TRUMP",
+      "CASHCAT",
+      "kSHIB",
+      "DOGE",
+      "PENGU"
+    ],
+    "preferred_leverage": 6,
+    "position_size_pct": 39.59,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 8.23,
+    "take_profit_pct": 17.51,
+    "trailing_stop_pct": 5.51,
+    "max_open_positions": 1,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "lookback_bars": 19,
+      "breakout_buffer_pct": 0.073,
+      "min_vol_ratio": 1.92,
+      "cooldown_sec": 90
+    },
+    "thesis": "Chases confirmed 1m/3m/5m range breakouts Long or Short while blocking vertical pump-and-dump spikes."
+  },
+  {
+    "id": 14,
+    "name": "LeverageOracle",
+    "archetype": "momentum_breakout",
+    "timeframe": "1m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "PUMP",
+      "kPEPE",
+      "kBONK",
+      "TRUMP",
+      "POPCAT",
+      "PENGU",
+      "MOODENG"
+    ],
+    "preferred_leverage": 3,
+    "position_size_pct": 57.73,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 7.34,
+    "take_profit_pct": 13.04,
+    "trailing_stop_pct": 4.02,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "lookback_bars": 17,
+      "breakout_buffer_pct": 0.132,
+      "min_vol_ratio": 2.1,
+      "cooldown_sec": 30
+    },
+    "thesis": "Chases confirmed 1m/3m/5m range breakouts Long or Short while blocking vertical pump-and-dump spikes."
+  },
+  {
+    "id": 15,
+    "name": "HyperCrusher",
+    "archetype": "momentum_breakout",
+    "timeframe": "1m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "kSHIB",
+      "kBONK",
+      "TRUMP",
+      "SPX",
+      "WIF",
+      "CASHCAT"
+    ],
+    "preferred_leverage": 8,
+    "position_size_pct": 41.5,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 4.39,
+    "take_profit_pct": 11.43,
+    "trailing_stop_pct": 2.32,
+    "max_open_positions": 2,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "lookback_bars": 8,
+      "breakout_buffer_pct": 0.402,
+      "min_vol_ratio": 1.62,
+      "cooldown_sec": 30
+    },
+    "thesis": "Chases confirmed 1m/3m/5m range breakouts Long or Short while blocking vertical pump-and-dump spikes."
+  },
+  {
+    "id": 16,
+    "name": "RogueEdge",
+    "archetype": "momentum_breakout",
+    "timeframe": "5m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "SPX",
+      "kSHIB",
+      "CASHCAT",
+      "PNUT"
+    ],
+    "preferred_leverage": 7,
+    "position_size_pct": 25.43,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 8.5,
+    "take_profit_pct": 15.97,
+    "trailing_stop_pct": 6.51,
+    "max_open_positions": 1,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "lookback_bars": 16,
+      "breakout_buffer_pct": 0.163,
+      "min_vol_ratio": 1.39,
+      "cooldown_sec": 45
+    },
+    "thesis": "Chases confirmed 1m/3m/5m range breakouts Long or Short while blocking vertical pump-and-dump spikes."
+  },
+  {
+    "id": 17,
+    "name": "MambaVortex",
+    "archetype": "momentum_breakout",
+    "timeframe": "5m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "kPEPE",
+      "DOGE",
+      "POPCAT",
+      "MOODENG",
+      "kBONK"
+    ],
+    "preferred_leverage": 5,
+    "position_size_pct": 74.79,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 8.74,
+    "take_profit_pct": 13.53,
+    "trailing_stop_pct": 5.85,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "lookback_bars": 12,
+      "breakout_buffer_pct": 0.346,
+      "min_vol_ratio": 1.87,
+      "cooldown_sec": 60
+    },
+    "thesis": "Chases confirmed 1m/3m/5m range breakouts Long or Short while blocking vertical pump-and-dump spikes."
+  },
+  {
+    "id": 18,
+    "name": "OmegaScalp",
+    "archetype": "momentum_breakout",
+    "timeframe": "1m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "MEME",
+      "WIF",
+      "kPEPE",
+      "CASHCAT"
+    ],
+    "preferred_leverage": 8,
+    "position_size_pct": 74.72,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 6.27,
+    "take_profit_pct": 17.15,
+    "trailing_stop_pct": 4.6,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "lookback_bars": 6,
+      "breakout_buffer_pct": 0.41,
+      "min_vol_ratio": 1.39,
+      "cooldown_sec": 30
+    },
+    "thesis": "Chases confirmed 1m/3m/5m range breakouts Long or Short while blocking vertical pump-and-dump spikes."
+  },
+  {
+    "id": 19,
+    "name": "KraitFade",
+    "archetype": "momentum_breakout",
+    "timeframe": "3m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "FARTCOIN",
+      "MEME",
+      "DOGE",
+      "kBONK"
+    ],
+    "preferred_leverage": 10,
+    "position_size_pct": 47.35,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 6.89,
+    "take_profit_pct": 11.35,
+    "trailing_stop_pct": 6.01,
+    "max_open_positions": 2,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "lookback_bars": 21,
+      "breakout_buffer_pct": 0.371,
+      "min_vol_ratio": 2.31,
+      "cooldown_sec": 30
+    },
+    "thesis": "Chases confirmed 1m/3m/5m range breakouts Long or Short while blocking vertical pump-and-dump spikes."
+  },
+  {
+    "id": 20,
+    "name": "TrumpFade",
+    "archetype": "momentum_breakout",
+    "timeframe": "3m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "PUMP",
+      "DOGE",
+      "TRUMP",
+      "MELANIA"
+    ],
+    "preferred_leverage": 10,
+    "position_size_pct": 50.89,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 3.44,
+    "take_profit_pct": 9.87,
+    "trailing_stop_pct": 2.2,
+    "max_open_positions": 2,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "lookback_bars": 17,
+      "breakout_buffer_pct": 0.396,
+      "min_vol_ratio": 2.45,
+      "cooldown_sec": 45
+    },
+    "thesis": "Chases confirmed 1m/3m/5m range breakouts Long or Short while blocking vertical pump-and-dump spikes."
+  },
+  {
+    "id": 21,
+    "name": "Rsi_Bollinger_Short_Bias",
+    "archetype": "rsi_bollinger_reversion",
+    "timeframe": "1m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "DOGE",
+      "kSHIB"
+    ],
+    "preferred_leverage": 5,
+    "position_size_pct": 40.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 6.0,
+    "take_profit_pct": 18.0,
+    "trailing_stop_pct": 4.0,
+    "max_open_positions": 2,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "rsi_period": 7,
+      "rsi_oversold": 25,
+      "rsi_overbought": 72,
+      "bb_period": 12,
+      "bb_std": 2.08,
+      "cooldown_sec": 45
+    },
+    "thesis": "Mean reversion strategy with RSI and Bollinger Bands"
+  },
+  {
+    "id": 22,
+    "name": "Rsi_Bollinger_Both_Biase",
+    "archetype": "rsi_bollinger_reversion",
+    "timeframe": "3m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "kPEPE",
+      "PUMP"
+    ],
+    "preferred_leverage": 8,
+    "position_size_pct": 55.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 5.0,
+    "take_profit_pct": 20.0,
+    "trailing_stop_pct": 3.0,
+    "max_open_positions": 2,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "rsi_period": 18,
+      "rsi_oversold": 20,
+      "rsi_overbought": 80,
+      "bb_period": 15,
+      "bb_std": 1.89,
+      "cooldown_sec": 20
+    },
+    "thesis": "Arbitrage strategy with RSI and Bollinger Bands"
+  },
+  {
+    "id": 23,
+    "name": "Rsi_Bollinger_Long_Biase",
+    "archetype": "rsi_bollinger_reversion",
+    "timeframe": "5m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "POPCAT",
+      "PNUT"
+    ],
+    "preferred_leverage": 3,
+    "position_size_pct": 30.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 4.0,
+    "take_profit_pct": 15.0,
+    "trailing_stop_pct": 2.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "rsi_period": 11,
+      "rsi_oversold": 30,
+      "rsi_overbought": 76,
+      "bb_period": 15,
+      "bb_std": 1.75,
+      "cooldown_sec": 60
+    },
+    "thesis": "Trend following strategy with RSI and Bollinger Bands"
+  },
+  {
+    "id": 24,
+    "name": "Rsi_Bollinger_Low_Risk",
+    "archetype": "rsi_bollinger_reversion",
+    "timeframe": "1m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "FARTCOIN",
+      "TRUMP"
+    ],
+    "preferred_leverage": 2,
+    "position_size_pct": 26.42,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 2.0,
+    "take_profit_pct": 10.0,
+    "trailing_stop_pct": 1.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "rsi_period": 14,
+      "rsi_oversold": 34,
+      "rsi_overbought": 78,
+      "bb_period": 15,
+      "bb_std": 2.01,
+      "cooldown_sec": 30
+    },
+    "thesis": "Low risk mean reversion strategy with RSI and Bollinger Bands"
+  },
+  {
+    "id": 25,
+    "name": "Rsi_Bollinger_High_Risk",
+    "archetype": "rsi_bollinger_reversion",
+    "timeframe": "5m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "kSHIB",
+      "MELANIA"
+    ],
+    "preferred_leverage": 10,
+    "position_size_pct": 80.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 8.0,
+    "take_profit_pct": 25.0,
+    "trailing_stop_pct": 6.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "rsi_period": 9,
+      "rsi_oversold": 27,
+      "rsi_overbought": 70,
+      "bb_period": 12,
+      "bb_std": 1.64,
+      "cooldown_sec": 60
+    },
+    "thesis": "High risk mean reversion strategy with RSI and Bollinger Bands"
+  },
+  {
+    "id": 26,
+    "name": "Rsi_Bollinger_Trend_Foll",
+    "archetype": "rsi_bollinger_reversion",
+    "timeframe": "3m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "WIF",
+      "CASHCAT"
+    ],
+    "preferred_leverage": 6,
+    "position_size_pct": 45.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 3.0,
+    "take_profit_pct": 12.0,
+    "trailing_stop_pct": 1.0,
+    "max_open_positions": 2,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "rsi_period": 9,
+      "rsi_oversold": 32,
+      "rsi_overbought": 71,
+      "bb_period": 12,
+      "bb_std": 2.31,
+      "cooldown_sec": 20
+    },
+    "thesis": "Trend following strategy with RSI and Bollinger Bands"
+  },
+  {
+    "id": 27,
+    "name": "Rsi_Bollinger_Arbitrage",
+    "archetype": "rsi_bollinger_reversion",
+    "timeframe": "1m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "TURBO",
+      "WIF",
+      "USELESS"
+    ],
+    "preferred_leverage": 4,
+    "position_size_pct": 35.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 5.0,
+    "take_profit_pct": 22.0,
+    "trailing_stop_pct": 4.0,
+    "max_open_positions": 2,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "rsi_period": 14,
+      "rsi_oversold": 34,
+      "rsi_overbought": 80,
+      "bb_period": 24,
+      "bb_std": 2.32,
+      "cooldown_sec": 60
+    },
+    "thesis": "Arbitrage strategy with RSI and Bollinger Bands"
+  },
+  {
+    "id": 28,
+    "name": "Rsi_Bollinger_Low_Risk_L",
+    "archetype": "rsi_bollinger_reversion",
+    "timeframe": "5m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "SPX",
+      "MOODENG"
+    ],
+    "preferred_leverage": 4,
+    "position_size_pct": 40.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 4.0,
+    "take_profit_pct": 12.0,
+    "trailing_stop_pct": 1.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "rsi_period": 11,
+      "rsi_oversold": 34,
+      "rsi_overbought": 66,
+      "bb_period": 15,
+      "bb_std": 1.82,
+      "cooldown_sec": 45
+    },
+    "thesis": "Low risk long bias strategy with RSI and Bollinger Bands"
+  },
+  {
+    "id": 29,
+    "name": "Rsi_Bollinger_High_Risk_",
+    "archetype": "rsi_bollinger_reversion",
+    "timeframe": "3m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "USELESS",
+      "PUMP"
+    ],
+    "preferred_leverage": 10,
+    "position_size_pct": 60.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 7.0,
+    "take_profit_pct": 24.0,
+    "trailing_stop_pct": 5.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "rsi_period": 7,
+      "rsi_oversold": 34,
+      "rsi_overbought": 77,
+      "bb_period": 15,
+      "bb_std": 2.27,
+      "cooldown_sec": 60
+    },
+    "thesis": "High risk short bias strategy with RSI and Bollinger Bands"
+  },
+  {
+    "id": 30,
+    "name": "Rsi_Bollinger_Risk_Manag",
+    "archetype": "rsi_bollinger_reversion",
+    "timeframe": "1m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "kPEPE",
+      "FARTCOIN"
+    ],
+    "preferred_leverage": 2,
+    "position_size_pct": 26.42,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 1.5,
+    "take_profit_pct": 8.0,
+    "trailing_stop_pct": 1.0,
+    "max_open_positions": 2,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "rsi_period": 14,
+      "rsi_oversold": 29,
+      "rsi_overbought": 76,
+      "bb_period": 15,
+      "bb_std": 1.99,
+      "cooldown_sec": 45
+    },
+    "thesis": "Risk management strategy with RSI and Bollinger Bands"
+  },
+  {
+    "id": 31,
+    "name": "Rsi_Bollinger_Turbo_Carr",
+    "archetype": "rsi_bollinger_reversion",
+    "timeframe": "5m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "POPCAT",
+      "PNUT"
+    ],
+    "preferred_leverage": 8,
+    "position_size_pct": 50.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 3.0,
+    "take_profit_pct": 16.0,
+    "trailing_stop_pct": 2.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "rsi_period": 14,
+      "rsi_oversold": 24,
+      "rsi_overbought": 64,
+      "bb_period": 12,
+      "bb_std": 1.67,
+      "cooldown_sec": 60
+    },
+    "thesis": "Turbo carrot strategy with RSI and Bollinger Bands"
+  },
+  {
+    "id": 32,
+    "name": "Rsi_Bollinger_Low_Risk_S",
+    "archetype": "rsi_bollinger_reversion",
+    "timeframe": "1m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "TRUMP",
+      "USELESS"
+    ],
+    "preferred_leverage": 3,
+    "position_size_pct": 30.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 3.0,
+    "take_profit_pct": 12.0,
+    "trailing_stop_pct": 1.0,
+    "max_open_positions": 2,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "rsi_period": 11,
+      "rsi_oversold": 28,
+      "rsi_overbought": 77,
+      "bb_period": 12,
+      "bb_std": 1.98,
+      "cooldown_sec": 20
+    },
+    "thesis": "Low risk short bias strategy with RSI and Bollinger Bands"
+  },
+  {
+    "id": 33,
+    "name": "ApexMax",
+    "archetype": "rsi_bollinger_reversion",
+    "timeframe": "3m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "MELANIA",
+      "PENGU"
+    ],
+    "preferred_leverage": 10,
+    "position_size_pct": 70.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 6.0,
+    "take_profit_pct": 20.0,
+    "trailing_stop_pct": 5.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "rsi_period": 7,
+      "rsi_oversold": 24,
+      "rsi_overbought": 79,
+      "bb_period": 15,
+      "bb_std": 1.97,
+      "cooldown_sec": 45
+    },
+    "thesis": "High risk short bias strategy with RSI and Bollinger Bands"
+  },
+  {
+    "id": 34,
+    "name": "Rsi_Bollinger_Aggressive",
+    "archetype": "rsi_bollinger_reversion",
+    "timeframe": "5m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "kSHIB",
+      "CASHCAT"
+    ],
+    "preferred_leverage": 10,
+    "position_size_pct": 80.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 8.0,
+    "take_profit_pct": 25.0,
+    "trailing_stop_pct": 6.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "rsi_period": 11,
+      "rsi_oversold": 23,
+      "rsi_overbought": 64,
+      "bb_period": 24,
+      "bb_std": 1.92,
+      "cooldown_sec": 30
+    },
+    "thesis": "Aggressive short bias strategy with RSI and Bollinger Bands"
+  },
+  {
+    "id": 35,
+    "name": "Rsi_Bollinger_Gentle",
+    "archetype": "rsi_bollinger_reversion",
+    "timeframe": "1m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "WIF",
+      "FARTCOIN"
+    ],
+    "preferred_leverage": 2,
+    "position_size_pct": 26.42,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 2.0,
+    "take_profit_pct": 10.0,
+    "trailing_stop_pct": 1.0,
+    "max_open_positions": 2,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "rsi_period": 18,
+      "rsi_oversold": 21,
+      "rsi_overbought": 75,
+      "bb_period": 24,
+      "bb_std": 2.13,
+      "cooldown_sec": 20
+    },
+    "thesis": "Gentle mean reversion strategy with RSI and Bollinger Bands"
+  },
+  {
+    "id": 36,
+    "name": "Rsi_Bollinger_Tightstops",
+    "archetype": "rsi_bollinger_reversion",
+    "timeframe": "3m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "kPEPE",
+      "PENGU"
+    ],
+    "preferred_leverage": 4,
+    "position_size_pct": 40.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 2.0,
+    "take_profit_pct": 12.0,
+    "trailing_stop_pct": 1.0,
+    "max_open_positions": 2,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "rsi_period": 9,
+      "rsi_oversold": 24,
+      "rsi_overbought": 77,
+      "bb_period": 20,
+      "bb_std": 2.09,
+      "cooldown_sec": 60
+    },
+    "thesis": "Tight stop loss strategy with RSI and Bollinger Bands"
+  },
+  {
+    "id": 37,
+    "name": "Rsi_Bollinger_Reverse",
+    "archetype": "rsi_bollinger_reversion",
+    "timeframe": "5m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "POPCAT",
+      "PNUT"
+    ],
+    "preferred_leverage": 6,
+    "position_size_pct": 45.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 3.0,
+    "take_profit_pct": 15.0,
+    "trailing_stop_pct": 2.0,
+    "max_open_positions": 2,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "rsi_period": 18,
+      "rsi_oversold": 27,
+      "rsi_overbought": 78,
+      "bb_period": 24,
+      "bb_std": 1.87,
+      "cooldown_sec": 60
+    },
+    "thesis": "Reverse mean reversion strategy with RSI and Bollinger Bands"
+  },
+  {
+    "id": 38,
+    "name": "Rsi_Bollinger_Short_Turb",
+    "archetype": "rsi_bollinger_reversion",
+    "timeframe": "1m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "TRUMP",
+      "USELESS"
+    ],
+    "preferred_leverage": 10,
+    "position_size_pct": 60.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 7.0,
+    "take_profit_pct": 24.0,
+    "trailing_stop_pct": 5.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "rsi_period": 9,
+      "rsi_oversold": 20,
+      "rsi_overbought": 80,
+      "bb_period": 12,
+      "bb_std": 1.79,
+      "cooldown_sec": 60
+    },
+    "thesis": "Turbo short bias strategy with RSI and Bollinger Bands"
+  },
+  {
+    "id": 39,
+    "name": "Rsi_Bollinger_Safe",
+    "archetype": "rsi_bollinger_reversion",
+    "timeframe": "3m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "kBONK",
+      "PENGU",
+      "PUMP"
+    ],
+    "preferred_leverage": 4,
+    "position_size_pct": 35.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 3.0,
+    "take_profit_pct": 12.0,
+    "trailing_stop_pct": 1.0,
+    "max_open_positions": 2,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "rsi_period": 18,
+      "rsi_oversold": 27,
+      "rsi_overbought": 73,
+      "bb_period": 20,
+      "bb_std": 1.98,
+      "cooldown_sec": 45
+    },
+    "thesis": "Safe mean reversion strategy with RSI and Bollinger Bands"
+  },
+  {
+    "id": 40,
+    "name": "WolfRunner",
+    "archetype": "rsi_bollinger_reversion",
+    "timeframe": "5m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "SPX",
+      "POPCAT"
+    ],
+    "preferred_leverage": 4,
+    "position_size_pct": 40.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 4.0,
+    "take_profit_pct": 12.0,
+    "trailing_stop_pct": 1.0,
+    "max_open_positions": 2,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "rsi_period": 9,
+      "rsi_oversold": 23,
+      "rsi_overbought": 69,
+      "bb_period": 15,
+      "bb_std": 2.19,
+      "cooldown_sec": 45
+    },
+    "thesis": "Low risk long bias strategy with RSI and Bollinger Bands"
+  },
+  {
+    "id": 41,
+    "name": "DOGE_1m_both_5_50_5_20_1",
+    "archetype": "volatility_volume_spike",
+    "timeframe": "1m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "kPEPE",
+      "USELESS",
+      "PENGU",
+      "PNUT",
+      "kBONK"
+    ],
+    "preferred_leverage": 5,
+    "position_size_pct": 50.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 5.0,
+    "take_profit_pct": 20.0,
+    "trailing_stop_pct": 5.0,
+    "max_open_positions": 2,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "vol_window": 8,
+      "vol_spike_mult": 3.51,
+      "min_candle_move_pct": 0.91,
+      "fade_extreme_wick": false,
+      "cooldown_sec": 60
+    },
+    "thesis": "Spike in volatility following recent market fluctuations"
+  },
+  {
+    "id": 42,
+    "name": "kPEPE_3m_short_biased_3_",
+    "archetype": "volatility_volume_spike",
+    "timeframe": "3m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "kBONK",
+      "kPEPE",
+      "WIF",
+      "USELESS",
+      "MOODENG",
+      "PENGU"
+    ],
+    "preferred_leverage": 3,
+    "position_size_pct": 75.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 5.0,
+    "take_profit_pct": 10.0,
+    "trailing_stop_pct": 4.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "vol_window": 8,
+      "vol_spike_mult": 3.79,
+      "min_candle_move_pct": 0.39,
+      "fade_extreme_wick": false,
+      "cooldown_sec": 30
+    },
+    "thesis": "Shorting kPEPE due to rising market volatility"
+  },
+  {
+    "id": 43,
+    "name": "kBONK_5m_long_biased_10_",
+    "archetype": "volatility_volume_spike",
+    "timeframe": "5m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "kPEPE",
+      "kSHIB",
+      "TRUMP",
+      "POPCAT",
+      "CASHCAT",
+      "WIF",
+      "TURBO"
+    ],
+    "preferred_leverage": 10,
+    "position_size_pct": 60.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 7.0,
+    "take_profit_pct": 20.0,
+    "trailing_stop_pct": 7.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "vol_window": 10,
+      "vol_spike_mult": 2.05,
+      "min_candle_move_pct": 0.88,
+      "fade_extreme_wick": true,
+      "cooldown_sec": 15
+    },
+    "thesis": "Longing on kBONK due to expected market growth"
+  },
+  {
+    "id": 44,
+    "name": "kSHIB_1m_both_4_65_4_15_",
+    "archetype": "volatility_volume_spike",
+    "timeframe": "1m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "kBONK",
+      "PUMP",
+      "SPX",
+      "MOODENG",
+      "TURBO",
+      "POPCAT"
+    ],
+    "preferred_leverage": 4,
+    "position_size_pct": 65.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 4.0,
+    "take_profit_pct": 15.0,
+    "trailing_stop_pct": 4.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "vol_window": 20,
+      "vol_spike_mult": 1.76,
+      "min_candle_move_pct": 0.51,
+      "fade_extreme_wick": true,
+      "cooldown_sec": 45
+    },
+    "thesis": "Trading kSHIB due to recent market trends"
+  },
+  {
+    "id": 45,
+    "name": "WIF_3m_short_biased_9_70",
+    "archetype": "volatility_volume_spike",
+    "timeframe": "3m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "TURBO",
+      "kSHIB",
+      "USELESS",
+      "PNUT",
+      "WIF"
+    ],
+    "preferred_leverage": 9,
+    "position_size_pct": 70.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 5.0,
+    "take_profit_pct": 18.0,
+    "trailing_stop_pct": 5.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "vol_window": 14,
+      "vol_spike_mult": 2.65,
+      "min_candle_move_pct": 0.82,
+      "fade_extreme_wick": true,
+      "cooldown_sec": 15
+    },
+    "thesis": "Shorting WIF due to market uncertainty"
+  },
+  {
+    "id": 46,
+    "name": "FARTCOIN_5m_long_biased_",
+    "archetype": "volatility_volume_spike",
+    "timeframe": "5m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "DOGE",
+      "SPX",
+      "kPEPE",
+      "MOODENG",
+      "TURBO",
+      "kBONK",
+      "PUMP"
+    ],
+    "preferred_leverage": 8,
+    "position_size_pct": 80.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 6.0,
+    "take_profit_pct": 22.0,
+    "trailing_stop_pct": 6.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "vol_window": 14,
+      "vol_spike_mult": 1.92,
+      "min_candle_move_pct": 0.92,
+      "fade_extreme_wick": false,
+      "cooldown_sec": 15
+    },
+    "thesis": "Longing on FARTCOIN due to market expectations"
+  },
+  {
+    "id": 47,
+    "name": "TRUMP_1m_both_6_55_4_12_",
+    "archetype": "volatility_volume_spike",
+    "timeframe": "1m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "PENGU",
+      "MOODENG",
+      "kPEPE",
+      "PUMP",
+      "MELANIA",
+      "FARTCOIN"
+    ],
+    "preferred_leverage": 6,
+    "position_size_pct": 55.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 4.0,
+    "take_profit_pct": 12.0,
+    "trailing_stop_pct": 4.0,
+    "max_open_positions": 2,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "vol_window": 14,
+      "vol_spike_mult": 1.77,
+      "min_candle_move_pct": 1.14,
+      "fade_extreme_wick": true,
+      "cooldown_sec": 60
+    },
+    "thesis": "Trading TRUMP due to recent market movements"
+  },
+  {
+    "id": 48,
+    "name": "PUMP_3m_short_biased_7_6",
+    "archetype": "volatility_volume_spike",
+    "timeframe": "3m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "SPX",
+      "WIF",
+      "PENGU",
+      "PUMP"
+    ],
+    "preferred_leverage": 7,
+    "position_size_pct": 65.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 5.0,
+    "take_profit_pct": 16.0,
+    "trailing_stop_pct": 5.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "vol_window": 8,
+      "vol_spike_mult": 1.57,
+      "min_candle_move_pct": 0.97,
+      "fade_extreme_wick": true,
+      "cooldown_sec": 30
+    },
+    "thesis": "Shorting PUMP due to market expectations"
+  },
+  {
+    "id": 49,
+    "name": "SPX_5m_long_biased_11_90",
+    "archetype": "volatility_volume_spike",
+    "timeframe": "5m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "kSHIB",
+      "WIF",
+      "MELANIA",
+      "TURBO",
+      "PNUT",
+      "CASHCAT"
+    ],
+    "preferred_leverage": 10,
+    "position_size_pct": 90.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 8.0,
+    "take_profit_pct": 24.0,
+    "trailing_stop_pct": 8.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "vol_window": 20,
+      "vol_spike_mult": 3.42,
+      "min_candle_move_pct": 1.38,
+      "fade_extreme_wick": true,
+      "cooldown_sec": 60
+    },
+    "thesis": "Longing on SPX due to market growth expectations"
+  },
+  {
+    "id": 50,
+    "name": "PENGU_1m_both_5_60_4_14_",
+    "archetype": "volatility_volume_spike",
+    "timeframe": "1m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "SPX",
+      "MEME",
+      "POPCAT"
+    ],
+    "preferred_leverage": 5,
+    "position_size_pct": 60.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 4.0,
+    "take_profit_pct": 14.0,
+    "trailing_stop_pct": 4.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "vol_window": 8,
+      "vol_spike_mult": 2.15,
+      "min_candle_move_pct": 0.59,
+      "fade_extreme_wick": false,
+      "cooldown_sec": 30
+    },
+    "thesis": "Trading PENGU due to recent market fluctuations"
+  },
+  {
+    "id": 51,
+    "name": "POPCAT_3m_short_biased_1",
+    "archetype": "volatility_volume_spike",
+    "timeframe": "3m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "TRUMP",
+      "PUMP",
+      "MOODENG",
+      "kSHIB",
+      "MEME"
+    ],
+    "preferred_leverage": 10,
+    "position_size_pct": 80.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 7.0,
+    "take_profit_pct": 20.0,
+    "trailing_stop_pct": 7.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "vol_window": 8,
+      "vol_spike_mult": 2.23,
+      "min_candle_move_pct": 0.79,
+      "fade_extreme_wick": false,
+      "cooldown_sec": 60
+    },
+    "thesis": "Shorting POPCAT due to market expectations"
+  },
+  {
+    "id": 52,
+    "name": "PNUT_5m_long_biased_12_9",
+    "archetype": "volatility_volume_spike",
+    "timeframe": "5m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "TURBO",
+      "kSHIB",
+      "USELESS"
+    ],
+    "preferred_leverage": 10,
+    "position_size_pct": 90.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 9.0,
+    "take_profit_pct": 25.0,
+    "trailing_stop_pct": 9.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "vol_window": 10,
+      "vol_spike_mult": 2.44,
+      "min_candle_move_pct": 1.0,
+      "fade_extreme_wick": true,
+      "cooldown_sec": 15
+    },
+    "thesis": "Longing on PNUT due to market growth expectations"
+  },
+  {
+    "id": 53,
+    "name": "MOODENG_1m_both_3_55_3_1",
+    "archetype": "volatility_volume_spike",
+    "timeframe": "1m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "MOODENG",
+      "POPCAT",
+      "MELANIA",
+      "MEME",
+      "SPX",
+      "DOGE",
+      "PENGU"
+    ],
+    "preferred_leverage": 3,
+    "position_size_pct": 55.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 3.0,
+    "take_profit_pct": 10.0,
+    "trailing_stop_pct": 3.0,
+    "max_open_positions": 2,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "vol_window": 10,
+      "vol_spike_mult": 2.95,
+      "min_candle_move_pct": 1.31,
+      "fade_extreme_wick": true,
+      "cooldown_sec": 15
+    },
+    "thesis": "Trading MOODENG due to recent market fluctuations"
+  },
+  {
+    "id": 54,
+    "name": "MEME_3m_short_biased_8_7",
+    "archetype": "volatility_volume_spike",
+    "timeframe": "3m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "POPCAT",
+      "kPEPE",
+      "PENGU"
+    ],
+    "preferred_leverage": 8,
+    "position_size_pct": 75.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 5.0,
+    "take_profit_pct": 18.0,
+    "trailing_stop_pct": 5.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "vol_window": 14,
+      "vol_spike_mult": 2.49,
+      "min_candle_move_pct": 0.53,
+      "fade_extreme_wick": false,
+      "cooldown_sec": 30
+    },
+    "thesis": "Shorting MEME due to market uncertainty"
+  },
+  {
+    "id": 55,
+    "name": "TURBO_5m_long_biased_13_",
+    "archetype": "volatility_volume_spike",
+    "timeframe": "5m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "WIF",
+      "PUMP",
+      "TURBO",
+      "POPCAT",
+      "USELESS",
+      "CASHCAT",
+      "MEME"
+    ],
+    "preferred_leverage": 10,
+    "position_size_pct": 90.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 10.0,
+    "take_profit_pct": 28.0,
+    "trailing_stop_pct": 10.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "vol_window": 20,
+      "vol_spike_mult": 3.57,
+      "min_candle_move_pct": 1.03,
+      "fade_extreme_wick": true,
+      "cooldown_sec": 15
+    },
+    "thesis": "Longing on TURBO due to market growth expectations"
+  },
+  {
+    "id": 56,
+    "name": "MELANIA_1m_both_4_50_3_1",
+    "archetype": "volatility_volume_spike",
+    "timeframe": "1m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "TRUMP",
+      "MOODENG",
+      "MELANIA",
+      "kPEPE",
+      "kSHIB"
+    ],
+    "preferred_leverage": 4,
+    "position_size_pct": 50.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 3.0,
+    "take_profit_pct": 10.0,
+    "trailing_stop_pct": 3.0,
+    "max_open_positions": 2,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "vol_window": 14,
+      "vol_spike_mult": 2.82,
+      "min_candle_move_pct": 1.39,
+      "fade_extreme_wick": false,
+      "cooldown_sec": 15
+    },
+    "thesis": "Trading MELANIA due to recent market fluctuations"
+  },
+  {
+    "id": 57,
+    "name": "CASHCAT_3m_short_biased_",
+    "archetype": "volatility_volume_spike",
+    "timeframe": "3m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "PENGU",
+      "PUMP",
+      "PNUT",
+      "kSHIB",
+      "POPCAT",
+      "TURBO"
+    ],
+    "preferred_leverage": 9,
+    "position_size_pct": 70.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 5.0,
+    "take_profit_pct": 16.0,
+    "trailing_stop_pct": 5.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "vol_window": 10,
+      "vol_spike_mult": 2.94,
+      "min_candle_move_pct": 1.29,
+      "fade_extreme_wick": true,
+      "cooldown_sec": 45
+    },
+    "thesis": "Shorting CASHCAT due to market expectations"
+  },
+  {
+    "id": 58,
+    "name": "USELESS_5m_long_biased_1",
+    "archetype": "volatility_volume_spike",
+    "timeframe": "5m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "FARTCOIN",
+      "TRUMP",
+      "WIF",
+      "MOODENG",
+      "SPX",
+      "USELESS"
+    ],
+    "preferred_leverage": 10,
+    "position_size_pct": 90.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 11.0,
+    "take_profit_pct": 30.0,
+    "trailing_stop_pct": 11.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "vol_window": 10,
+      "vol_spike_mult": 2.09,
+      "min_candle_move_pct": 1.2,
+      "fade_extreme_wick": false,
+      "cooldown_sec": 45
+    },
+    "thesis": "Longing on USELESS due to market growth expectations"
+  },
+  {
+    "id": 59,
+    "name": "WolfBlade",
+    "archetype": "volatility_volume_spike",
+    "timeframe": "1m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "USELESS",
+      "PNUT",
+      "kBONK",
+      "MOODENG",
+      "TRUMP",
+      "DOGE"
+    ],
+    "preferred_leverage": 3,
+    "position_size_pct": 32.74,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 9.73,
+    "take_profit_pct": 27.01,
+    "trailing_stop_pct": 7.68,
+    "max_open_positions": 2,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "vol_window": 8,
+      "vol_spike_mult": 2.55,
+      "min_candle_move_pct": 1.02,
+      "fade_extreme_wick": false,
+      "cooldown_sec": 60
+    },
+    "thesis": "Hunts sudden volume surges and ATR expansions across meme coin perps, scaling down on new tokens."
+  },
+  {
+    "id": 60,
+    "name": "ShibBreaker",
+    "archetype": "volatility_volume_spike",
+    "timeframe": "3m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "TURBO",
+      "PENGU",
+      "MEME"
+    ],
+    "preferred_leverage": 7,
+    "position_size_pct": 73.63,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 6.4,
+    "take_profit_pct": 18.33,
+    "trailing_stop_pct": 3.77,
+    "max_open_positions": 1,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "vol_window": 10,
+      "vol_spike_mult": 1.6,
+      "min_candle_move_pct": 0.29,
+      "fade_extreme_wick": false,
+      "cooldown_sec": 15
+    },
+    "thesis": "Hunts sudden volume surges and ATR expansions across meme coin perps, scaling down on new tokens."
+  },
+  {
+    "id": 61,
+    "name": "ShibRider",
+    "archetype": "ema_crossover_trend",
+    "timeframe": "5m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "WIF",
+      "MEME",
+      "kSHIB",
+      "CASHCAT",
+      "PUMP",
+      "PENGU"
+    ],
+    "preferred_leverage": 6,
+    "position_size_pct": 49.95,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 7.3,
+    "take_profit_pct": 18.9,
+    "trailing_stop_pct": 6.41,
+    "max_open_positions": 2,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "ema_fast": 7,
+      "ema_slow": 13,
+      "trend_confirm_pct": 0.179,
+      "cooldown_sec": 45
+    },
+    "thesis": "Rides fast-vs-slow EMA crossovers in both directions with trailing stops to capture sustained meme trends."
+  },
+  {
+    "id": 62,
+    "name": "VelvetRider",
+    "archetype": "ema_crossover_trend",
+    "timeframe": "3m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "TRUMP",
+      "kSHIB",
+      "TURBO",
+      "kPEPE",
+      "POPCAT"
+    ],
+    "preferred_leverage": 8,
+    "position_size_pct": 45.2,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 9.19,
+    "take_profit_pct": 22.35,
+    "trailing_stop_pct": 4.82,
+    "max_open_positions": 1,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "ema_fast": 12,
+      "ema_slow": 18,
+      "trend_confirm_pct": 0.032,
+      "cooldown_sec": 60
+    },
+    "thesis": "Rides fast-vs-slow EMA crossovers in both directions with trailing stops to capture sustained meme trends."
+  },
+  {
+    "id": 63,
+    "name": "WifMiner",
+    "archetype": "ema_crossover_trend",
+    "timeframe": "1m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "WIF",
+      "DOGE",
+      "SPX",
+      "MEME",
+      "kBONK"
+    ],
+    "preferred_leverage": 10,
+    "position_size_pct": 67.08,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 3.5,
+    "take_profit_pct": 6.11,
+    "trailing_stop_pct": 2.97,
+    "max_open_positions": 1,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "ema_fast": 12,
+      "ema_slow": 24,
+      "trend_confirm_pct": 0.204,
+      "cooldown_sec": 30
+    },
+    "thesis": "Rides fast-vs-slow EMA crossovers in both directions with trailing stops to capture sustained meme trends."
+  },
+  {
+    "id": 64,
+    "name": "KraitReaper",
+    "archetype": "ema_crossover_trend",
+    "timeframe": "1m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "WIF",
+      "MEME",
+      "kSHIB"
+    ],
+    "preferred_leverage": 5,
+    "position_size_pct": 68.45,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 3.75,
+    "take_profit_pct": 7.19,
+    "trailing_stop_pct": 2.14,
+    "max_open_positions": 1,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "ema_fast": 9,
+      "ema_slow": 25,
+      "trend_confirm_pct": 0.199,
+      "cooldown_sec": 30
+    },
+    "thesis": "Rides fast-vs-slow EMA crossovers in both directions with trailing stops to capture sustained meme trends."
+  },
+  {
+    "id": 65,
+    "name": "VelvetOracle",
+    "archetype": "ema_crossover_trend",
+    "timeframe": "1m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "kPEPE",
+      "MELANIA",
+      "MOODENG"
+    ],
+    "preferred_leverage": 3,
+    "position_size_pct": 65.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 9.25,
+    "take_profit_pct": 22.7,
+    "trailing_stop_pct": 5.74,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "ema_fast": 3,
+      "ema_slow": 19,
+      "trend_confirm_pct": 0.184,
+      "cooldown_sec": 90
+    },
+    "thesis": "Rides fast-vs-slow EMA crossovers in both directions with trailing stops to capture sustained meme trends."
+  },
+  {
+    "id": 66,
+    "name": "MeanRevertHunter",
+    "archetype": "ema_crossover_trend",
+    "timeframe": "3m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "MOODENG",
+      "CASHCAT",
+      "PENGU",
+      "PUMP",
+      "SPX"
+    ],
+    "preferred_leverage": 4,
+    "position_size_pct": 28.61,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 4.06,
+    "take_profit_pct": 9.8,
+    "trailing_stop_pct": 2.92,
+    "max_open_positions": 2,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "ema_fast": 3,
+      "ema_slow": 9,
+      "trend_confirm_pct": 0.216,
+      "cooldown_sec": 45
+    },
+    "thesis": "Rides fast-vs-slow EMA crossovers in both directions with trailing stops to capture sustained meme trends."
+  },
+  {
+    "id": 67,
+    "name": "VelvetBreaker",
+    "archetype": "ema_crossover_trend",
+    "timeframe": "3m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "PNUT",
+      "WIF",
+      "MELANIA",
+      "kPEPE",
+      "TURBO"
+    ],
+    "preferred_leverage": 10,
+    "position_size_pct": 49.94,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 5.21,
+    "take_profit_pct": 8.09,
+    "trailing_stop_pct": 3.49,
+    "max_open_positions": 1,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "ema_fast": 3,
+      "ema_slow": 19,
+      "trend_confirm_pct": 0.042,
+      "cooldown_sec": 60
+    },
+    "thesis": "Rides fast-vs-slow EMA crossovers in both directions with trailing stops to capture sustained meme trends."
+  },
+  {
+    "id": 68,
+    "name": "OmegaGoblin",
+    "archetype": "ema_crossover_trend",
+    "timeframe": "5m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "kPEPE",
+      "PENGU",
+      "CASHCAT",
+      "FARTCOIN",
+      "USELESS",
+      "MELANIA"
+    ],
+    "preferred_leverage": 7,
+    "position_size_pct": 43.13,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 2.8,
+    "take_profit_pct": 5.5,
+    "trailing_stop_pct": 2.15,
+    "max_open_positions": 2,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "ema_fast": 5,
+      "ema_slow": 21,
+      "trend_confirm_pct": 0.072,
+      "cooldown_sec": 30
+    },
+    "thesis": "Rides fast-vs-slow EMA crossovers in both directions with trailing stops to capture sustained meme trends."
+  },
+  {
+    "id": 69,
+    "name": "OmegaDrifter",
+    "archetype": "ema_crossover_trend",
+    "timeframe": "1m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "USELESS",
+      "DOGE",
+      "SPX",
+      "CASHCAT",
+      "kBONK",
+      "WIF",
+      "PNUT"
+    ],
+    "preferred_leverage": 7,
+    "position_size_pct": 37.44,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 5.32,
+    "take_profit_pct": 12.22,
+    "trailing_stop_pct": 4.29,
+    "max_open_positions": 2,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "ema_fast": 7,
+      "ema_slow": 19,
+      "trend_confirm_pct": 0.021,
+      "cooldown_sec": 45
+    },
+    "thesis": "Rides fast-vs-slow EMA crossovers in both directions with trailing stops to capture sustained meme trends."
+  },
+  {
+    "id": 70,
+    "name": "MeanRevertDegen",
+    "archetype": "ema_crossover_trend",
+    "timeframe": "5m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "PNUT",
+      "PENGU",
+      "POPCAT",
+      "MOODENG"
+    ],
+    "preferred_leverage": 3,
+    "position_size_pct": 30.05,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 6.15,
+    "take_profit_pct": 12.31,
+    "trailing_stop_pct": 4.19,
+    "max_open_positions": 1,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "ema_fast": 3,
+      "ema_slow": 12,
+      "trend_confirm_pct": 0.056,
+      "cooldown_sec": 30
+    },
+    "thesis": "Rides fast-vs-slow EMA crossovers in both directions with trailing stops to capture sustained meme trends."
+  },
+  {
+    "id": 71,
+    "name": "PhantomBaron",
+    "archetype": "ema_crossover_trend",
+    "timeframe": "5m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "MEME",
+      "kSHIB",
+      "PENGU",
+      "POPCAT",
+      "TURBO"
+    ],
+    "preferred_leverage": 6,
+    "position_size_pct": 58.39,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 5.2,
+    "take_profit_pct": 9.07,
+    "trailing_stop_pct": 3.67,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "ema_fast": 12,
+      "ema_slow": 24,
+      "trend_confirm_pct": 0.03,
+      "cooldown_sec": 90
+    },
+    "thesis": "Rides fast-vs-slow EMA crossovers in both directions with trailing stops to capture sustained meme trends."
+  },
+  {
+    "id": 72,
+    "name": "SigmaGoblin",
+    "archetype": "ema_crossover_trend",
+    "timeframe": "1m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "DOGE",
+      "MELANIA",
+      "MEME"
+    ],
+    "preferred_leverage": 5,
+    "position_size_pct": 76.99,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 8.09,
+    "take_profit_pct": 21.22,
+    "trailing_stop_pct": 4.98,
+    "max_open_positions": 1,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "ema_fast": 5,
+      "ema_slow": 21,
+      "trend_confirm_pct": 0.142,
+      "cooldown_sec": 45
+    },
+    "thesis": "Rides fast-vs-slow EMA crossovers in both directions with trailing stops to capture sustained meme trends."
+  },
+  {
+    "id": 73,
+    "name": "VenomRunner",
+    "archetype": "ema_crossover_trend",
+    "timeframe": "5m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "POPCAT",
+      "MEME",
+      "MOODENG"
+    ],
+    "preferred_leverage": 3,
+    "position_size_pct": 46.84,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 7.88,
+    "take_profit_pct": 16.53,
+    "trailing_stop_pct": 5.39,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "ema_fast": 7,
+      "ema_slow": 13,
+      "trend_confirm_pct": 0.113,
+      "cooldown_sec": 60
+    },
+    "thesis": "Rides fast-vs-slow EMA crossovers in both directions with trailing stops to capture sustained meme trends."
+  },
+  {
+    "id": 74,
+    "name": "AlphaShark",
+    "archetype": "ema_crossover_trend",
+    "timeframe": "5m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "MOODENG",
+      "PENGU",
+      "POPCAT"
+    ],
+    "preferred_leverage": 3,
+    "position_size_pct": 49.02,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 2.67,
+    "take_profit_pct": 5.6,
+    "trailing_stop_pct": 1.76,
+    "max_open_positions": 1,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "ema_fast": 7,
+      "ema_slow": 16,
+      "trend_confirm_pct": 0.038,
+      "cooldown_sec": 30
+    },
+    "thesis": "Rides fast-vs-slow EMA crossovers in both directions with trailing stops to capture sustained meme trends."
+  },
+  {
+    "id": 75,
+    "name": "SniperPhantom",
+    "archetype": "ema_crossover_trend",
+    "timeframe": "3m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "WIF",
+      "kBONK",
+      "FARTCOIN",
+      "MOODENG"
+    ],
+    "preferred_leverage": 10,
+    "position_size_pct": 60.5,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 3.01,
+    "take_profit_pct": 4.71,
+    "trailing_stop_pct": 1.81,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "ema_fast": 9,
+      "ema_slow": 30,
+      "trend_confirm_pct": 0.195,
+      "cooldown_sec": 90
+    },
+    "thesis": "Rides fast-vs-slow EMA crossovers in both directions with trailing stops to capture sustained meme trends."
+  },
+  {
+    "id": 76,
+    "name": "MambaMiner",
+    "archetype": "ema_crossover_trend",
+    "timeframe": "5m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "TURBO",
+      "PENGU",
+      "SPX",
+      "CASHCAT",
+      "DOGE",
+      "FARTCOIN"
+    ],
+    "preferred_leverage": 7,
+    "position_size_pct": 42.78,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 9.76,
+    "take_profit_pct": 18.6,
+    "trailing_stop_pct": 6.6,
+    "max_open_positions": 2,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "ema_fast": 7,
+      "ema_slow": 23,
+      "trend_confirm_pct": 0.124,
+      "cooldown_sec": 30
+    },
+    "thesis": "Rides fast-vs-slow EMA crossovers in both directions with trailing stops to capture sustained meme trends."
+  },
+  {
+    "id": 77,
+    "name": "QuantumMax",
+    "archetype": "ema_crossover_trend",
+    "timeframe": "5m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "TURBO",
+      "TRUMP",
+      "POPCAT"
+    ],
+    "preferred_leverage": 7,
+    "position_size_pct": 57.67,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 4.95,
+    "take_profit_pct": 11.53,
+    "trailing_stop_pct": 4.36,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "ema_fast": 12,
+      "ema_slow": 21,
+      "trend_confirm_pct": 0.24,
+      "cooldown_sec": 90
+    },
+    "thesis": "Rides fast-vs-slow EMA crossovers in both directions with trailing stops to capture sustained meme trends."
+  },
+  {
+    "id": 78,
+    "name": "ShibBlade",
+    "archetype": "ema_crossover_trend",
+    "timeframe": "5m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "CASHCAT",
+      "FARTCOIN",
+      "PNUT",
+      "USELESS",
+      "WIF",
+      "TRUMP",
+      "MOODENG"
+    ],
+    "preferred_leverage": 7,
+    "position_size_pct": 60.54,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 2.12,
+    "take_profit_pct": 5.37,
+    "trailing_stop_pct": 1.9,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "ema_fast": 12,
+      "ema_slow": 18,
+      "trend_confirm_pct": 0.202,
+      "cooldown_sec": 60
+    },
+    "thesis": "Rides fast-vs-slow EMA crossovers in both directions with trailing stops to capture sustained meme trends."
+  },
+  {
+    "id": 79,
+    "name": "MeanRevertBlade",
+    "archetype": "ema_crossover_trend",
+    "timeframe": "1m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "WIF",
+      "POPCAT",
+      "kBONK",
+      "PENGU",
+      "CASHCAT",
+      "MELANIA",
+      "FARTCOIN"
+    ],
+    "preferred_leverage": 8,
+    "position_size_pct": 46.26,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 3.87,
+    "take_profit_pct": 10.69,
+    "trailing_stop_pct": 3.43,
+    "max_open_positions": 2,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "ema_fast": 9,
+      "ema_slow": 18,
+      "trend_confirm_pct": 0.157,
+      "cooldown_sec": 30
+    },
+    "thesis": "Rides fast-vs-slow EMA crossovers in both directions with trailing stops to capture sustained meme trends."
+  },
+  {
+    "id": 80,
+    "name": "OmegaSurfer",
+    "archetype": "ema_crossover_trend",
+    "timeframe": "5m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "kBONK",
+      "MEME",
+      "PNUT",
+      "DOGE",
+      "FARTCOIN",
+      "WIF",
+      "USELESS"
+    ],
+    "preferred_leverage": 10,
+    "position_size_pct": 32.03,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 7.56,
+    "take_profit_pct": 22.04,
+    "trailing_stop_pct": 6.8,
+    "max_open_positions": 1,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "ema_fast": 7,
+      "ema_slow": 23,
+      "trend_confirm_pct": 0.064,
+      "cooldown_sec": 45
+    },
+    "thesis": "Rides fast-vs-slow EMA crossovers in both directions with trailing stops to capture sustained meme trends."
+  },
+  {
+    "id": 81,
+    "name": "FadeDoge",
+    "archetype": "funding_liquidation_fade",
+    "timeframe": "1m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "kPEPE",
+      "POPCAT",
+      "WIF",
+      "PENGU",
+      "TRUMP",
+      "kBONK",
+      "MOODENG"
+    ],
+    "preferred_leverage": 5,
+    "position_size_pct": 50.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 8.0,
+    "take_profit_pct": 15.0,
+    "trailing_stop_pct": 4.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "funding_threshold": 0.000127,
+      "wick_reversion_pct": 1.79,
+      "rsi_filter": 63,
+      "cooldown_sec": 90
+    },
+    "thesis": "Overbought long bias on DOGE"
+  },
+  {
+    "id": 82,
+    "name": "FadePepe",
+    "archetype": "funding_liquidation_fade",
+    "timeframe": "3m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "PUMP",
+      "USELESS",
+      "PENGU",
+      "MOODENG",
+      "TURBO",
+      "CASHCAT"
+    ],
+    "preferred_leverage": 8,
+    "position_size_pct": 75.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 5.0,
+    "take_profit_pct": 10.0,
+    "trailing_stop_pct": 3.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "funding_threshold": 6.5e-05,
+      "wick_reversion_pct": 2.1,
+      "rsi_filter": 72,
+      "cooldown_sec": 90
+    },
+    "thesis": "Oversold short bias on kPEPE"
+  },
+  {
+    "id": 83,
+    "name": "FadeBonk",
+    "archetype": "funding_liquidation_fade",
+    "timeframe": "5m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "SPX",
+      "kPEPE",
+      "MELANIA",
+      "MEME"
+    ],
+    "preferred_leverage": 4,
+    "position_size_pct": 60.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 7.0,
+    "take_profit_pct": 12.0,
+    "trailing_stop_pct": 2.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "funding_threshold": 9e-05,
+      "wick_reversion_pct": 0.58,
+      "rsi_filter": 74,
+      "cooldown_sec": 25
+    },
+    "thesis": "Neutral both bias on kBONK"
+  },
+  {
+    "id": 84,
+    "name": "FadeShiba",
+    "archetype": "funding_liquidation_fade",
+    "timeframe": "1m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "PUMP",
+      "TURBO",
+      "PNUT"
+    ],
+    "preferred_leverage": 6,
+    "position_size_pct": 55.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 9.0,
+    "take_profit_pct": 16.0,
+    "trailing_stop_pct": 5.0,
+    "max_open_positions": 2,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "funding_threshold": 7.1e-05,
+      "wick_reversion_pct": 1.11,
+      "rsi_filter": 69,
+      "cooldown_sec": 40
+    },
+    "thesis": "Overbought long bias on kSHIB"
+  },
+  {
+    "id": 85,
+    "name": "FadeWif",
+    "archetype": "funding_liquidation_fade",
+    "timeframe": "3m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "WIF",
+      "kPEPE",
+      "PENGU",
+      "TURBO"
+    ],
+    "preferred_leverage": 9,
+    "position_size_pct": 80.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 4.0,
+    "take_profit_pct": 11.0,
+    "trailing_stop_pct": 2.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "funding_threshold": 0.000109,
+      "wick_reversion_pct": 0.65,
+      "rsi_filter": 73,
+      "cooldown_sec": 90
+    },
+    "thesis": "Oversold short bias on WIF"
+  },
+  {
+    "id": 86,
+    "name": "FadeFartcoin",
+    "archetype": "funding_liquidation_fade",
+    "timeframe": "5m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "CASHCAT",
+      "MEME",
+      "kSHIB",
+      "MOODENG",
+      "WIF",
+      "MELANIA",
+      "USELESS"
+    ],
+    "preferred_leverage": 7,
+    "position_size_pct": 65.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 6.0,
+    "take_profit_pct": 13.0,
+    "trailing_stop_pct": 3.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "funding_threshold": 2.1e-05,
+      "wick_reversion_pct": 1.16,
+      "rsi_filter": 72,
+      "cooldown_sec": 25
+    },
+    "thesis": "Neutral both bias on FARTCOIN"
+  },
+  {
+    "id": 87,
+    "name": "FadeTrump",
+    "archetype": "funding_liquidation_fade",
+    "timeframe": "1m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "MEME",
+      "DOGE",
+      "PNUT",
+      "kSHIB",
+      "PENGU"
+    ],
+    "preferred_leverage": 5,
+    "position_size_pct": 50.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 8.0,
+    "take_profit_pct": 15.0,
+    "trailing_stop_pct": 4.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "funding_threshold": 4e-05,
+      "wick_reversion_pct": 1.6,
+      "rsi_filter": 74,
+      "cooldown_sec": 60
+    },
+    "thesis": "Overbought long bias on TRUMP"
+  },
+  {
+    "id": 88,
+    "name": "FadePump",
+    "archetype": "funding_liquidation_fade",
+    "timeframe": "3m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "MOODENG",
+      "PNUT",
+      "SPX"
+    ],
+    "preferred_leverage": 8,
+    "position_size_pct": 75.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 5.0,
+    "take_profit_pct": 10.0,
+    "trailing_stop_pct": 3.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "funding_threshold": 6.3e-05,
+      "wick_reversion_pct": 0.52,
+      "rsi_filter": 65,
+      "cooldown_sec": 25
+    },
+    "thesis": "Oversold short bias on PUMP"
+  },
+  {
+    "id": 89,
+    "name": "FadeSpx",
+    "archetype": "funding_liquidation_fade",
+    "timeframe": "5m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "TURBO",
+      "MELANIA",
+      "FARTCOIN",
+      "MOODENG"
+    ],
+    "preferred_leverage": 4,
+    "position_size_pct": 60.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 7.0,
+    "take_profit_pct": 12.0,
+    "trailing_stop_pct": 2.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "funding_threshold": 2.4e-05,
+      "wick_reversion_pct": 1.8,
+      "rsi_filter": 72,
+      "cooldown_sec": 25
+    },
+    "thesis": "Neutral both bias on SPX"
+  },
+  {
+    "id": 90,
+    "name": "FadePengu",
+    "archetype": "funding_liquidation_fade",
+    "timeframe": "1m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "USELESS",
+      "MELANIA",
+      "SPX",
+      "DOGE",
+      "MOODENG",
+      "POPCAT"
+    ],
+    "preferred_leverage": 6,
+    "position_size_pct": 55.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 9.0,
+    "take_profit_pct": 16.0,
+    "trailing_stop_pct": 5.0,
+    "max_open_positions": 2,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "funding_threshold": 5.4e-05,
+      "wick_reversion_pct": 1.95,
+      "rsi_filter": 59,
+      "cooldown_sec": 60
+    },
+    "thesis": "Overbought long bias on PENGU"
+  },
+  {
+    "id": 91,
+    "name": "FadePopcat",
+    "archetype": "funding_liquidation_fade",
+    "timeframe": "3m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "MELANIA",
+      "USELESS",
+      "PNUT",
+      "TURBO"
+    ],
+    "preferred_leverage": 9,
+    "position_size_pct": 80.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 4.0,
+    "take_profit_pct": 11.0,
+    "trailing_stop_pct": 2.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "funding_threshold": 0.000123,
+      "wick_reversion_pct": 1.71,
+      "rsi_filter": 60,
+      "cooldown_sec": 90
+    },
+    "thesis": "Oversold short bias on POPCAT"
+  },
+  {
+    "id": 92,
+    "name": "FadePnut",
+    "archetype": "funding_liquidation_fade",
+    "timeframe": "5m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "MEME",
+      "FARTCOIN",
+      "TURBO",
+      "CASHCAT",
+      "PUMP",
+      "DOGE"
+    ],
+    "preferred_leverage": 7,
+    "position_size_pct": 65.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 6.0,
+    "take_profit_pct": 13.0,
+    "trailing_stop_pct": 3.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "funding_threshold": 9.8e-05,
+      "wick_reversion_pct": 1.18,
+      "rsi_filter": 59,
+      "cooldown_sec": 25
+    },
+    "thesis": "Neutral both bias on PNUT"
+  },
+  {
+    "id": 93,
+    "name": "FadeMoodeng",
+    "archetype": "funding_liquidation_fade",
+    "timeframe": "1m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "TURBO",
+      "kPEPE",
+      "WIF",
+      "CASHCAT"
+    ],
+    "preferred_leverage": 5,
+    "position_size_pct": 50.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 8.0,
+    "take_profit_pct": 15.0,
+    "trailing_stop_pct": 4.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "funding_threshold": 0.00012,
+      "wick_reversion_pct": 1.06,
+      "rsi_filter": 70,
+      "cooldown_sec": 25
+    },
+    "thesis": "Overbought long bias on MOODENG"
+  },
+  {
+    "id": 94,
+    "name": "FadeMeme",
+    "archetype": "funding_liquidation_fade",
+    "timeframe": "3m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "POPCAT",
+      "SPX",
+      "PUMP",
+      "kPEPE",
+      "DOGE",
+      "PNUT"
+    ],
+    "preferred_leverage": 8,
+    "position_size_pct": 75.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 5.0,
+    "take_profit_pct": 10.0,
+    "trailing_stop_pct": 3.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "funding_threshold": 8.2e-05,
+      "wick_reversion_pct": 1.1,
+      "rsi_filter": 75,
+      "cooldown_sec": 25
+    },
+    "thesis": "Oversold short bias on MEME"
+  },
+  {
+    "id": 95,
+    "name": "FadeTurbo",
+    "archetype": "funding_liquidation_fade",
+    "timeframe": "5m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "TRUMP",
+      "kSHIB",
+      "WIF",
+      "MEME",
+      "kPEPE",
+      "PUMP"
+    ],
+    "preferred_leverage": 4,
+    "position_size_pct": 60.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 7.0,
+    "take_profit_pct": 12.0,
+    "trailing_stop_pct": 2.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "funding_threshold": 0.000136,
+      "wick_reversion_pct": 1.2,
+      "rsi_filter": 60,
+      "cooldown_sec": 60
+    },
+    "thesis": "Neutral both bias on TURBO"
+  },
+  {
+    "id": 96,
+    "name": "FadeMelania",
+    "archetype": "funding_liquidation_fade",
+    "timeframe": "1m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "PNUT",
+      "CASHCAT",
+      "PUMP",
+      "kPEPE"
+    ],
+    "preferred_leverage": 6,
+    "position_size_pct": 55.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 9.0,
+    "take_profit_pct": 16.0,
+    "trailing_stop_pct": 5.0,
+    "max_open_positions": 2,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "funding_threshold": 0.000122,
+      "wick_reversion_pct": 0.83,
+      "rsi_filter": 73,
+      "cooldown_sec": 25
+    },
+    "thesis": "Overbought long bias on MELANIA"
+  },
+  {
+    "id": 97,
+    "name": "FadeCashcat",
+    "archetype": "funding_liquidation_fade",
+    "timeframe": "3m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "PENGU",
+      "MOODENG",
+      "MELANIA"
+    ],
+    "preferred_leverage": 9,
+    "position_size_pct": 80.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 4.0,
+    "take_profit_pct": 11.0,
+    "trailing_stop_pct": 2.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": true,
+    "parabolic_chase_guard": true,
+    "params": {
+      "funding_threshold": 0.000119,
+      "wick_reversion_pct": 1.88,
+      "rsi_filter": 60,
+      "cooldown_sec": 40
+    },
+    "thesis": "Oversold short bias on CASHCAT"
+  },
+  {
+    "id": 98,
+    "name": "FadeUseless",
+    "archetype": "funding_liquidation_fade",
+    "timeframe": "5m",
+    "direction_bias": "both",
+    "preferred_coins": [
+      "FARTCOIN",
+      "WIF",
+      "MEME",
+      "SPX",
+      "MELANIA",
+      "DOGE",
+      "kPEPE"
+    ],
+    "preferred_leverage": 7,
+    "position_size_pct": 65.0,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 6.0,
+    "take_profit_pct": 13.0,
+    "trailing_stop_pct": 3.0,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "funding_threshold": 5.6e-05,
+      "wick_reversion_pct": 0.69,
+      "rsi_filter": 65,
+      "cooldown_sec": 60
+    },
+    "thesis": "Neutral both bias on USELESS"
+  },
+  {
+    "id": 99,
+    "name": "TitanChaser",
+    "archetype": "funding_liquidation_fade",
+    "timeframe": "1m",
+    "direction_bias": "long_biased",
+    "preferred_coins": [
+      "kBONK",
+      "CASHCAT",
+      "FARTCOIN",
+      "PENGU",
+      "TURBO",
+      "USELESS",
+      "MOODENG"
+    ],
+    "preferred_leverage": 4,
+    "position_size_pct": 59.93,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 6.32,
+    "take_profit_pct": 10.11,
+    "trailing_stop_pct": 3.93,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "funding_threshold": 0.000129,
+      "wick_reversion_pct": 1.41,
+      "rsi_filter": 58,
+      "cooldown_sec": 25
+    },
+    "thesis": "Fades crowded funding rates and liquidation wicks while avoiding unconfirmed new-token parabolic pumps."
+  },
+  {
+    "id": 100,
+    "name": "RugMiner",
+    "archetype": "funding_liquidation_fade",
+    "timeframe": "3m",
+    "direction_bias": "short_biased",
+    "preferred_coins": [
+      "PENGU",
+      "USELESS",
+      "MELANIA",
+      "kSHIB",
+      "MOODENG",
+      "MEME",
+      "POPCAT"
+    ],
+    "preferred_leverage": 4,
+    "position_size_pct": 67.18,
+    "auto_scale_min_notional": true,
+    "stop_loss_pct": 5.22,
+    "take_profit_pct": 12.64,
+    "trailing_stop_pct": 3.65,
+    "max_open_positions": 1,
+    "avoid_new_tokens": false,
+    "parabolic_chase_guard": true,
+    "params": {
+      "funding_threshold": 5.5e-05,
+      "wick_reversion_pct": 0.53,
+      "rsi_filter": 59,
+      "cooldown_sec": 40
+    },
+    "thesis": "Fades crowded funding rates and liquidation wicks while avoiding unconfirmed new-token parabolic pumps."
+  }
+]

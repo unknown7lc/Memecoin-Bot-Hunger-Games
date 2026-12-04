@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Environment & Secrets
+.env
+.env.local
+*.pem
+*.key
+
+# Database & Runtime State
+tournament.db
+tournament.db-wal
+tournament.db-shm
+data/
+logs/
+*.log
+
+# Generated X screenshots (keep markdown drafts or customize as needed)
+x_posts/*.png
+
+# OS / IDE
+.DS_Store
+Thumbs.db
