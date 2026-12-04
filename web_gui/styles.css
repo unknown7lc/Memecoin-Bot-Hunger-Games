@@ -19,6 +19,32 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
+  scrollbar-width: thin;
+  scrollbar-color: #2b394f #0a0f17;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background: #0a0f17;
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: #2b394f;
+  border-radius: 999px;
+  border: 2px solid #0a0f17;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: #38bdf8;
+}
+
+*::-webkit-scrollbar-corner {
+  background: #0a0f17;
 }
 
 body {
@@ -834,6 +860,7 @@ body {
   width: min(920px, 96vw);
   max-height: 90vh;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 1.2rem;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7);
 }
@@ -895,6 +922,7 @@ body {
 
 .modal-section {
   margin-bottom: 1rem;
+  min-width: 0;
 }
 
 .modal-section h4 {
@@ -914,7 +942,7 @@ body {
 
 .modal-two-col {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 1rem;
 }
 
@@ -927,7 +955,11 @@ body {
   font-size: 0.73rem;
   color: #bae6fd;
   max-height: 240px;
-  overflow: auto;
+  max-width: 100%;
+  overflow-y: auto;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 
 .modal-trades-list {
@@ -937,10 +969,29 @@ body {
   padding: 0.65rem;
   max-height: 240px;
   overflow-y: auto;
+  overflow-wrap: anywhere;
   font-size: 0.77rem;
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
+}
+
+.x-post-card {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.85rem;
+  margin-bottom: 0.75rem;
+}
+
+.x-post-card pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: inherit;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  margin: 0.5rem 0;
+  color: var(--text);
 }
 
 /* === RESPONSIVE BREAKPOINTS === */
@@ -990,7 +1041,7 @@ body {
   }
 
   .modal-two-col {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

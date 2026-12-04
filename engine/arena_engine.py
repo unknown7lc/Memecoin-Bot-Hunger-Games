@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import html
 import json
 import sys
 import time
@@ -25,6 +26,7 @@ from config import (  # noqa: E402
     NEW_TOKEN_TRAIL_MULTIPLIER,
     TAKER_FEE_RATE,
     WEB_GUI_DIR,
+    X_POSTS_DIR,
     TournamentConfig,
 )
 from engine.db import TournamentDB  # noqa: E402
@@ -111,7 +113,15 @@ class ArenaEngine:
                 "ROUND_START",
                 f"100 bots entered the Preliminary Arena with ₹{self.cfg.initial_capital_inr:,.0f} (${self.cfg.initial_capital_usd:.2f} USDC) each!",
             )
-            generate_kickoff_post(len(bots))
+            p = generate_kickoff_post(len(bots))
+            await self._push_x_post_telegram(p)
+
+    async def _push_x_post_telegram(self, path: Path) -> None:
+        try:
+            text = html.escape(path.read_text(encoding="utf-8")[:3500])
+            await self.telegram.send(f"<b>X Draft Ready ({html.escape(path.name)})</b>\n\n{text}")
+        except Exception:
+            pass
 
     def _sync_market_snapshot(self) -> None:
         with self.db.conn:
@@ -638,11 +648,13 @@ class ArenaEngine:
                 f"Preliminary complete! #1 {seed_map[1]['name']} ({seed_map[1]['pnl_pct']:+.2f}%) leads 64 survivors. 36 bots eliminated.",
             )
             top5 = [seed_map[i] for i in range(1, 6)]
-            generate_prelim_post(
+            p1 = generate_prelim_post(
                 seed_map[1]["name"], seed_map[1]["pnl_pct"], seed_map[64]["name"], seed_map[64]["pnl_pct"]
             )
-            generate_bracket_reveal_post(seed_map[1]["name"], seed_map[1]["pnl_pct"], seed_map[64]["name"])
+            p2 = generate_bracket_reveal_post(seed_map[1]["name"], seed_map[1]["pnl_pct"], seed_map[64]["name"])
             await self.telegram.notify_prelim_finished(top5, seed_map[64], seed_map[100], self.cfg.usd_inr_rate)
+            await self._push_x_post_telegram(p1)
+            await self._push_x_post_telegram(p2)
             self._round_liquidations = 0
             return next_round
 
@@ -694,7 +706,7 @@ class ArenaEngine:
                         biggest_upset_msg = f"#{winner['seed']} {winner['name']} knocked out #{loser['seed']} {loser['name']} ({winner['pnl_pct']:+.2f}% vs {loser['pnl_pct']:+.2f}%)"
                     if not self._upset_posted:
                         self._upset_posted = True
-                        generate_upset_post(
+                        up_path = generate_upset_post(
                             int(winner["seed"]),
                             winner["name"],
                             int(loser["seed"]),
@@ -702,6 +714,7 @@ class ArenaEngine:
                             "MEMECOIN",
                             int(winner["preferred_leverage"]),
                         )
+                        await self._push_x_post_telegram(up_path)
 
         if biggest_upset_msg:
             self.db.log_kill_event("UPSET", f"🔥 UPSET: {biggest_upset_msg}")
@@ -728,7 +741,7 @@ class ArenaEngine:
                 bot_id=champ["id"],
                 seed=champ["seed"],
             )
-            generate_champion_post(
+            champ_path = generate_champion_post(
                 champ["name"],
                 champ["archetype"],
                 self.cfg.initial_capital_inr,
@@ -737,6 +750,7 @@ class ArenaEngine:
             await self.telegram.notify_round_completed(
                 current_round, 1, biggest_upset_msg, self._round_liquidations
             )
+            await self._push_x_post_telegram(champ_path)
             self._round_liquidations = 0
             return "CHAMPION"
 
@@ -772,7 +786,8 @@ class ArenaEngine:
                 )
 
         if next_round == "F4":
-            generate_final4_post(winners)
+            f4_path = generate_final4_post(winners)
+            await self._push_x_post_telegram(f4_path)
 
         dur_sec = self.cfg.round_durations_min[next_round] * 60
         self.db.upsert_tournament_state(
@@ -910,12 +925,29 @@ class ArenaEngine:
                 self.ws_clients.discard(ws)
             return ws
 
+        async def handle_x_posts(_: web.Request) -> web.Response:
+            posts = []
+            if X_POSTS_DIR.exists():
+                for fp in sorted(X_POSTS_DIR.glob("*.md")):
+                    raw = fp.read_text(encoding="utf-8")
+                    title = raw.splitlines()[0].lstrip("# ").strip() if raw else fp.stem
+                    copy_part = ""
+                    shot_part = ""
+                    if "## Ready-to-Post X Copy" in raw and "## Exact Screenshot" in raw:
+                        after_copy = raw.split("## Ready-to-Post X Copy", 1)[1]
+                        copy_part, rest = after_copy.split("## Exact Screenshot / Photo to Attach", 1)
+                        copy_part = copy_part.strip()
+                        shot_part = rest.strip()
+                    posts.append({"file": fp.name, "title": title, "copy": copy_part, "screenshot": shot_part})
+            return web.json_response({"posts": posts})
+
         async def handle_index(_: web.Request) -> web.FileResponse:
             return web.FileResponse(WEB_GUI_DIR / "index.html")
 
         app.router.add_get("/api/health", handle_health)
         app.router.add_get("/api/state", handle_state)
         app.router.add_get("/api/bot/{bot_id}", handle_bot)
+        app.router.add_get("/api/x-posts", handle_x_posts)
         app.router.add_get("/ws", handle_ws)
         app.router.add_get("/", handle_index)
         if WEB_GUI_DIR.exists():
