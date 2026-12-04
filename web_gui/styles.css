@@ -976,24 +976,6 @@ body {
   gap: 0.45rem;
 }
 
-.x-post-card {
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 0.85rem;
-  margin-bottom: 0.75rem;
-}
-
-.x-post-card pre {
-  white-space: pre-wrap;
-  word-break: break-word;
-  font-family: inherit;
-  font-size: 0.84rem;
-  line-height: 1.45;
-  margin: 0.5rem 0;
-  color: var(--text);
-}
-
 /* === RESPONSIVE BREAKPOINTS === */
 @media (max-width: 1120px) {
   .arena-layout {

@@ -45,6 +45,23 @@ class TelegramNotifier:
         except Exception:
             return False
 
+    async def send_photo(self, photo_path: str, caption: str = "") -> bool:
+        if not self.enabled:
+            return False
+        url = f"https://api.telegram.org/bot{self.bot_token}/sendPhoto"
+        try:
+            data = aiohttp.FormData()
+            data.add_field("chat_id", self.chat_id)
+            if caption:
+                data.add_field("caption", caption[:1024])
+            with open(photo_path, "rb") as f:
+                data.add_field("photo", f, filename="screenshot.png", content_type="image/png")
+                async with aiohttp.ClientSession() as session:
+                    async with session.post(url, data=data, timeout=25) as resp:
+                        return resp.status == 200
+        except Exception:
+            return False
+
     async def notify_prelim_finished(
         self,
         top5: List[Dict[str, Any]],

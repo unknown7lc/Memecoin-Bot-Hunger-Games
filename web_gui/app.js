@@ -664,27 +664,6 @@
   $("modal-close").addEventListener("click", closeModal);
   $("modal-backdrop").addEventListener("click", closeModal);
 
-  async function openXModal() {
-    $("x-modal").classList.remove("hidden");
-    const box = $("x-posts-body");
-    box.innerHTML = `<div class="muted">Loading X drafts...</div>`;
-    try {
-      const res = await fetch(`${apiBase}/api/x-posts`);
-      if (!res.ok) throw new Error("Failed");
-      const data = await res.json();
-      const posts = data.posts || [];
-      box.innerHTML = posts.length
-        ? posts.map((p) => `<div class="x-post-card"><strong>${p.title}</strong><pre>${p.copy}</pre><div class="muted">Screenshot: ${p.screenshot}</div></div>`).join("")
-        : `<div class="muted">No milestone posts generated yet.</div>`;
-    } catch (_) {
-      box.innerHTML = `<div class="muted">Could not load X drafts from API.</div>`;
-    }
-  }
-
-  $("x-posts-btn").addEventListener("click", openXModal);
-  $("x-modal-close").addEventListener("click", () => $("x-modal").classList.add("hidden"));
-  $("x-modal-backdrop").addEventListener("click", () => $("x-modal").classList.add("hidden"));
-
   // Single delegated click handler for all bot rows/cards across views
   document.addEventListener("click", (ev) => {
     const target = ev.target.closest("[data-bot-id]");

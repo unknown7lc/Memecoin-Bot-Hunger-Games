@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=5" />
+  <link rel="stylesheet" href="styles.css?v=6" />
 </head>
 <body>
   <header class="topbar">
@@ -30,11 +30,6 @@
           <span class="dot"></span>
           <span id="conn-text">Connecting</span>
         </div>
-        <button id="x-posts-btn" class="icon-btn" title="X (Twitter) Milestone Drafts" aria-label="X Milestone Drafts">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 4l16 16M20 4L4 20"/>
-          </svg>
-        </button>
         <button id="api-toggle-btn" class="icon-btn" title="API Connection Settings" aria-label="API Connection Settings">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"></circle>
@@ -355,25 +350,6 @@
     </div>
   </div>
 
-  <!-- X POSTS MODAL -->
-  <div id="x-modal" class="modal hidden" role="dialog" aria-modal="true">
-    <div class="modal-backdrop" id="x-modal-backdrop"></div>
-    <div class="modal-dialog">
-      <div class="modal-head">
-        <div>
-          <h2>X (Twitter) Milestone Drafts</h2>
-          <p class="muted">Ready-to-post copy &amp; screenshot checklist generated at every tournament milestone.</p>
-        </div>
-        <button id="x-modal-close" class="close-btn" aria-label="Close X drafts modal">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-          </svg>
-        </button>
-      </div>
-      <div id="x-posts-body"></div>
-    </div>
-  </div>
-
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
