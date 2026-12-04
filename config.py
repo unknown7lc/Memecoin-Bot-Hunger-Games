@@ -112,7 +112,9 @@ class TournamentConfig:
         }
     )
     api_host: str = field(default_factory=lambda: os.getenv("API_HOST", "0.0.0.0"))
-    api_port: int = field(default_factory=lambda: get_env_int("API_PORT", 8080))
+    api_port: int = field(
+        default_factory=lambda: get_env_int("PORT", get_env_int("API_PORT", 8080))
+    )
     tick_interval_sec: float = 5.0
     candle_refresh_sec: float = 20.0
     heartbeat_interval_sec: float = 6 * 3600.0
