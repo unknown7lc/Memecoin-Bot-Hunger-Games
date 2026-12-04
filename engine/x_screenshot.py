@@ -45,7 +45,7 @@ async def capture_screenshots(
         if exe:
             launch_kwargs["executable_path"] = exe
         browser = await p.chromium.launch(**launch_kwargs)
-        page = await browser.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=2)
+        page = await browser.new_page(viewport={"width": 1680, "height": 950}, device_scale_factor=2)
         await page.goto(url, wait_until="networkidle", timeout=35000)
         await page.wait_for_selector("#leaderboard-body tr, #bracket-tree .match-card", timeout=20000)
         await page.wait_for_timeout(1500)
@@ -85,9 +85,9 @@ async def capture_screenshots(
 
     if send_telegram and saved:
         tg = TelegramNotifier()
-        for label, path in saved.items():
-            msg_caption = caption if caption else f"Memecoin Bot Hunger Games — {label} screenshot"
-            await tg.send_photo(str(path), caption=msg_caption)
+        msg_caption = caption if caption else "Memecoin Bot Hunger Games — Live Update"
+        photos = [(label, path.read_bytes()) for label, path in saved.items()]
+        await tg.send_media_group(photos, caption=msg_caption)
 
     return saved
 

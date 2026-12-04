@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       view:
-        description: "Screenshot view (bracket | leaderboard | inspector)"
+        description: "Screenshot view (all | bracket | leaderboard | inspector)"
         required: true
-        default: "bracket"
+        default: "all"
       bot_id:
         description: "Optional bot ID for inspector modal"
         required: false
@@ -38,7 +38,7 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          EVENT_VIEW: ${{ github.event.client_payload.view || github.event.inputs.view || 'bracket' }}
+          EVENT_VIEW: ${{ github.event.client_payload.view || github.event.inputs.view || 'all' }}
           EVENT_BOT_ID: ${{ github.event.client_payload.bot_id || github.event.inputs.bot_id || '' }}
           EVENT_CAPTION: ${{ github.event.client_payload.caption || github.event.inputs.caption || '' }}
           EVENT_URL: ${{ github.event.client_payload.url || github.event.inputs.url || 'https://hunger-games-arena-production.up.railway.app' }}

@@ -68,6 +68,43 @@ class TelegramNotifier:
         except Exception:
             return False
 
+    async def send_media_group(self, photos: List[tuple[str, bytes]], caption: str = "") -> bool:
+        """Send multiple PNG screenshots together as one Telegram album with the X caption."""
+        if not self.enabled or not photos:
+            return False
+        if len(photos) == 1:
+            return await self.send_photo_bytes(photos[0][1], caption=caption)
+
+        import json as _json
+
+        url = f"https://api.telegram.org/bot{self.bot_token}/sendMediaGroup"
+        try:
+            data = aiohttp.FormData()
+            data.add_field("chat_id", self.chat_id)
+            media = []
+            for idx, (label, png_bytes) in enumerate(photos[:10]):
+                field_name = f"photo_{idx}"
+                item: Dict[str, Any] = {"type": "photo", "media": f"attach://{field_name}"}
+                if idx == 0 and caption:
+                    item["caption"] = caption[:1024]
+                media.append(item)
+                data.add_field(field_name, png_bytes, filename=f"{label}.png", content_type="image/png")
+            data.add_field("media", _json.dumps(media))
+
+            async with aiohttp.ClientSession() as session:
+                async with session.post(url, data=data, timeout=35) as resp:
+                    if resp.status == 200:
+                        return True
+        except Exception:
+            pass
+
+        # Fallback: send photos individually
+        ok = False
+        for idx, (_, png_bytes) in enumerate(photos):
+            res = await self.send_photo_bytes(png_bytes, caption=caption if idx == 0 else "")
+            ok = ok or res
+        return ok
+
     async def notify_prelim_finished(
         self,
         top5: List[Dict[str, Any]],
