@@ -7,6 +7,9 @@
   }
 
   let latestState = null;
+  let pendingState = null;
+  let scrollDeferTimer = null;
+  let isUserScrolling = false;
   let sortCol = "rank";
   let sortAsc = true;
   let mobileRound = "R64";
@@ -14,6 +17,32 @@
   let pollTimer = null;
 
   const $ = (id) => document.getElementById(id);
+
+  function patchHtmlPreserveScroll(el, html, scrollAncestorSelector) {
+    if (!el || el.dataset.lastHtml === html) return;
+    const scroller = scrollAncestorSelector ? el.closest(scrollAncestorSelector) : el;
+    const prevTop = scroller ? scroller.scrollTop : 0;
+    const prevLeft = scroller ? scroller.scrollLeft : 0;
+    el.innerHTML = html;
+    el.dataset.lastHtml = html;
+    if (scroller) {
+      scroller.scrollTop = prevTop;
+      scroller.scrollLeft = prevLeft;
+    }
+  }
+
+  function markScrolling() {
+    isUserScrolling = true;
+    if (scrollDeferTimer) clearTimeout(scrollDeferTimer);
+    scrollDeferTimer = setTimeout(() => {
+      isUserScrolling = false;
+      if (pendingState) {
+        const next = pendingState;
+        pendingState = null;
+        renderAll(next);
+      }
+    }, 450);
+  }
 
   const ICONS = {
     alert: `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
@@ -294,28 +323,29 @@
       </div>
     `;
 
-    container.innerHTML = [
-      colHtml("R64 (L)", sliceHalf("R64", 32, false)),
-      colHtml("R32 (L)", sliceHalf("R32", 16, false)),
-      colHtml("Sweet 16 (L)", sliceHalf("S16", 8, false)),
-      colHtml("Elite 8 (L)", sliceHalf("E8", 4, false)),
-      colHtml("Final 4 (L)", sliceHalf("F4", 2, false)),
-      centerHtml,
-      colHtml("Final 4 (R)", sliceHalf("F4", 2, true)),
-      colHtml("Elite 8 (R)", sliceHalf("E8", 4, true)),
-      colHtml("Sweet 16 (R)", sliceHalf("S16", 8, true)),
-      colHtml("R32 (R)", sliceHalf("R32", 16, true)),
-      colHtml("R64 (R)", sliceHalf("R64", 32, true)),
-    ].join("");
+    patchHtmlPreserveScroll(
+      container,
+      [
+        colHtml("R64 (L)", sliceHalf("R64", 32, false)),
+        colHtml("R32 (L)", sliceHalf("R32", 16, false)),
+        colHtml("Sweet 16 (L)", sliceHalf("S16", 8, false)),
+        colHtml("Elite 8 (L)", sliceHalf("E8", 4, false)),
+        colHtml("Final 4 (L)", sliceHalf("F4", 2, false)),
+        centerHtml,
+        colHtml("Final 4 (R)", sliceHalf("F4", 2, true)),
+        colHtml("Elite 8 (R)", sliceHalf("E8", 4, true)),
+        colHtml("Sweet 16 (R)", sliceHalf("S16", 8, true)),
+        colHtml("R32 (R)", sliceHalf("R32", 16, true)),
+        colHtml("R64 (R)", sliceHalf("R64", 32, true)),
+      ].join(""),
+      ".bracket-scroll"
+    );
 
     const activeRoundMatches = byRound[mobileRound] || [];
-    mobileList.innerHTML = activeRoundMatches.length
+    const mobileHtml = activeRoundMatches.length
       ? activeRoundMatches.map(cardHtml).join("")
       : `<div class="muted" style="padding:1rem 0">Matchups for ${mobileRound} will unlock when the prior round finishes.</div>`;
-
-    document.querySelectorAll("[data-bot-id]").forEach((el) => {
-      el.addEventListener("click", () => openBotModal(Number(el.dataset.botId)));
-    });
+    patchHtmlPreserveScroll(mobileList, mobileHtml);
   }
 
   function renderLeaderboard(state) {
@@ -377,10 +407,7 @@
         </tr>
       `);
     });
-    body.innerHTML = html.join("");
-    body.querySelectorAll("tr[data-bot-id]").forEach((tr) => {
-      tr.addEventListener("click", () => openBotModal(Number(tr.dataset.botId)));
-    });
+    patchHtmlPreserveScroll(body, html.join(""), ".table-wrap");
   }
 
   function renderPositionsAndTrades(state) {
@@ -390,7 +417,7 @@
     const positions = state.positions || [];
     $("open-pos-count").textContent = String(positions.length);
 
-    $("positions-body").innerHTML = positions.slice(0, 60).map((p) => {
+    const posHtml = positions.slice(0, 60).map((p) => {
       const bot = botById.get(p.bot_id);
       const uCls = p.unrealized_pnl_usd >= 0 ? "pos-text" : "neg-text";
       const badge = p.is_new_token ? `<span class="new-token-badge">${ICONS.alert}<span>NEW</span></span>` : "";
@@ -405,8 +432,9 @@
         </tr>
       `;
     }).join("") || `<tr><td colspan="6" class="muted">No open positions right now.</td></tr>`;
+    patchHtmlPreserveScroll($("positions-body"), posHtml, ".table-wrap");
 
-    $("trades-body").innerHTML = (state.recent_trades || []).slice(0, 60).map((tr) => {
+    const tradesHtml = (state.recent_trades || []).slice(0, 60).map((tr) => {
       const badge = tr.is_new_token ? `<span class="new-token-badge">${ICONS.alert}<span>NEW</span></span>` : "";
       return `
         <tr data-bot-id="${tr.bot_id}">
@@ -419,10 +447,7 @@
         </tr>
       `;
     }).join("") || `<tr><td colspan="6" class="muted">No trades recorded yet.</td></tr>`;
-
-    document.querySelectorAll("#positions-body tr[data-bot-id], #trades-body tr[data-bot-id]").forEach((tr) => {
-      tr.addEventListener("click", () => openBotModal(Number(tr.dataset.botId)));
-    });
+    patchHtmlPreserveScroll($("trades-body"), tradesHtml, ".table-wrap");
   }
 
   function renderFeeds(state) {
@@ -463,15 +488,19 @@
       `;
     }).join("") || `<div class="muted">Awaiting first Arena event...</div>`;
 
-    $("market-ticker").innerHTML = marketHtml;
-    $("mobile-market-ticker").innerHTML = marketHtml;
-    $("kill-feed").innerHTML = feedHtml;
-    $("mobile-kill-feed").innerHTML = feedHtml;
+    patchHtmlPreserveScroll($("market-ticker"), marketHtml);
+    patchHtmlPreserveScroll($("mobile-market-ticker"), marketHtml);
+    patchHtmlPreserveScroll($("kill-feed"), feedHtml);
+    patchHtmlPreserveScroll($("mobile-kill-feed"), feedHtml);
   }
 
   function renderAll(state) {
     latestState = state;
     renderHud(state);
+    if (isUserScrolling) {
+      pendingState = state;
+      return;
+    }
     renderBracket(state);
     renderLeaderboard(state);
     renderPositionsAndTrades(state);
@@ -634,6 +663,17 @@
 
   $("modal-close").addEventListener("click", closeModal);
   $("modal-backdrop").addEventListener("click", closeModal);
+
+  // Single delegated click handler for all bot rows/cards across views
+  document.addEventListener("click", (ev) => {
+    const target = ev.target.closest("[data-bot-id]");
+    if (target) openBotModal(Number(target.dataset.botId));
+  });
+
+  // Pause list re-renders while user is actively scrolling/touching any box or page
+  document.addEventListener("scroll", markScrolling, { capture: true, passive: true });
+  document.addEventListener("touchmove", markScrolling, { capture: true, passive: true });
+
   setInterval(() => {
     if (latestState?.tournament && latestState.tournament.phase !== "COMPLETED") {
       $("hud-timer").textContent = fmtCountdown(latestState.tournament.round_ends_at);

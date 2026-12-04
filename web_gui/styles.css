@@ -379,6 +379,9 @@ body {
 .bracket-scroll {
   overflow-x: auto;
   padding-bottom: 0.75rem;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  -webkit-overflow-scrolling: touch;
 }
 
 .bracket-tree {
@@ -536,6 +539,9 @@ body {
   overflow-x: auto;
   max-height: 64vh;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  -webkit-overflow-scrolling: touch;
 }
 
 .arena-table {
@@ -679,6 +685,9 @@ body {
   gap: 0.45rem;
   max-height: 290px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  -webkit-overflow-scrolling: touch;
 }
 
 .market-row {
@@ -699,6 +708,9 @@ body {
   gap: 0.45rem;
   max-height: 330px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  -webkit-overflow-scrolling: touch;
 }
 
 .kill-item {
