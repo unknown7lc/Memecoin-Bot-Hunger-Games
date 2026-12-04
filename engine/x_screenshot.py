@@ -1,4 +1,4 @@
-"""Capture clean high-resolution dashboard screenshots for X posts using local Edge/Chrome + Playwright."""
+"""Capture clean high-resolution dashboard screenshots for X posts and push to Telegram."""
 
 from __future__ import annotations
 
@@ -29,6 +29,8 @@ def _find_browser() -> Optional[str]:
 async def capture_screenshots(
     url: str,
     view: str = "all",
+    bot_id: Optional[int] = None,
+    caption: str = "",
     out_dir: Path = X_POSTS_DIR,
     send_telegram: bool = False,
 ) -> dict[str, Path]:
@@ -44,8 +46,8 @@ async def capture_screenshots(
             launch_kwargs["executable_path"] = exe
         browser = await p.chromium.launch(**launch_kwargs)
         page = await browser.new_page(viewport={"width": 1440, "height": 900}, device_scale_factor=2)
-        await page.goto(url, wait_until="networkidle", timeout=30000)
-        await page.wait_for_selector("#leaderboard-body tr, #bracket-tree .match-card", timeout=15000)
+        await page.goto(url, wait_until="networkidle", timeout=35000)
+        await page.wait_for_selector("#leaderboard-body tr, #bracket-tree .match-card", timeout=20000)
         await page.wait_for_timeout(1500)
 
         if view in ("all", "bracket", "kickoff"):
@@ -67,10 +69,14 @@ async def capture_screenshots(
         if view in ("all", "inspector", "kickoff"):
             await page.click('button.tab-btn[data-tab="leaderboard"]')
             await page.wait_for_timeout(400)
-            first_row = page.locator("#leaderboard-body tr[data-bot-id]").first
-            if await first_row.count():
-                await first_row.click()
-                await page.wait_for_timeout(800)
+            target_row = (
+                page.locator(f'#leaderboard-body tr[data-bot-id="{bot_id}"]').first
+                if bot_id
+                else page.locator("#leaderboard-body tr[data-bot-id]").first
+            )
+            if await target_row.count():
+                await target_row.click()
+                await page.wait_for_timeout(900)
                 p_modal = out_dir / "shot_bot_inspector.png"
                 await page.screenshot(path=str(p_modal), full_page=False)
                 saved["inspector"] = p_modal
@@ -80,7 +86,8 @@ async def capture_screenshots(
     if send_telegram and saved:
         tg = TelegramNotifier()
         for label, path in saved.items():
-            await tg.send_photo(str(path), caption=f"Memecoin Bot Hunger Games — {label} screenshot")
+            msg_caption = caption if caption else f"Memecoin Bot Hunger Games — {label} screenshot"
+            await tg.send_photo(str(path), caption=msg_caption)
 
     return saved
 
@@ -89,10 +96,20 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Capture X-ready dashboard screenshots.")
     parser.add_argument("--url", default="https://hunger-games-arena-production.up.railway.app")
     parser.add_argument("--view", default="all", choices=["all", "kickoff", "bracket", "leaderboard", "inspector"])
+    parser.add_argument("--bot-id", type=int, default=None)
+    parser.add_argument("--caption", default="")
     parser.add_argument("--telegram", action="store_true", help="Also push screenshots to Telegram.")
     args = parser.parse_args()
 
-    res = asyncio.run(capture_screenshots(args.url, view=args.view, send_telegram=args.telegram))
+    res = asyncio.run(
+        capture_screenshots(
+            args.url,
+            view=args.view,
+            bot_id=args.bot_id,
+            caption=args.caption,
+            send_telegram=args.telegram,
+        )
+    )
     for k, v in res.items():
         print(f"{k}: {v}")
 
