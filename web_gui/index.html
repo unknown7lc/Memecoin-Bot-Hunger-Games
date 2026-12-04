@@ -2,68 +2,112 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Hyperliquid 100-Bot Hunger Games Arena</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">
-      <div class="brand-icon">🏹</div>
-      <div>
-        <h1>HYPERLIQUID HUNGER GAMES</h1>
-        <p class="subtitle">100 AI Meme Coin Perp Bots &bull; ₹2,000 (~$21.50 USDC) Parity &bull; Single Elimination</p>
+    <div class="brand-row">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 3v18M18 3v18M6 8h6v8H6M18 12h-6"/>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <h1>Hyperliquid Hunger Games</h1>
+          <p class="subtitle">100 meme coin perp bots &middot; ₹2,000 (~$21.50 USDC) parity &middot; Single elimination</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="conn-pill" id="conn-badge">
+          <span class="dot"></span>
+          <span id="conn-text">Connecting</span>
+        </div>
+        <button id="api-toggle-btn" class="icon-btn" title="API Connection Settings" aria-label="API Connection Settings">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
       </div>
     </div>
 
     <div class="hud-stats">
       <div class="hud-pill">
-        <span class="hud-label">PHASE / ROUND</span>
+        <span class="hud-label">Round</span>
         <span class="hud-val" id="hud-round">--</span>
       </div>
       <div class="hud-pill">
-        <span class="hud-label">ROUND TIMER</span>
+        <span class="hud-label">Time Left</span>
         <span class="hud-val mono" id="hud-timer">--:--</span>
       </div>
       <div class="hud-pill">
-        <span class="hud-label">SURVIVORS</span>
-        <span class="hud-val" id="hud-alive">-- / 100</span>
+        <span class="hud-label">Survivors</span>
+        <span class="hud-val ok" id="hud-alive">-- / 100</span>
       </div>
       <div class="hud-pill">
-        <span class="hud-label">FALLEN 💀</span>
+        <span class="hud-label">Eliminated</span>
         <span class="hud-val danger" id="hud-dead">0</span>
       </div>
-      <div class="hud-pill conn-pill" id="conn-badge">
-        <span class="dot"></span>
-        <span id="conn-text">CONNECTING</span>
-      </div>
+    </div>
+
+    <div id="api-drawer" class="api-drawer hidden">
+      <label class="api-config">
+        <span>Backend URL</span>
+        <input type="text" id="api-url-input" placeholder="Auto (same origin)" />
+        <button id="api-save-btn" class="btn-sm">Connect</button>
+      </label>
     </div>
   </header>
 
   <section id="champion-banner" class="champion-banner hidden">
-    <div class="champ-crown">👑 SOLE SURVIVOR &amp; LIVE HYPERLIQUID CHAMPION</div>
-    <div class="champ-main">
-      <span id="champ-name" class="champ-name">--</span>
-      <span id="champ-meta" class="champ-meta">--</span>
-      <button id="champ-inspect-btn" class="btn-gold">Inspect Champion Strategy</button>
+    <div class="champ-info">
+      <div class="champ-crown">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/>
+        </svg>
+        <span>Sole Survivor &amp; Live Hyperliquid Champion</span>
+      </div>
+      <div class="champ-main">
+        <span id="champ-name" class="champ-name">--</span>
+        <span id="champ-meta" class="champ-meta">--</span>
+      </div>
     </div>
+    <button id="champ-inspect-btn" class="btn-gold">Inspect Strategy</button>
   </section>
 
-  <nav class="view-tabs">
+  <nav class="view-tabs" aria-label="Arena views">
     <div class="tabs-left">
-      <button class="tab-btn active" data-tab="bracket">⚔️ 64-Bot Bracket</button>
-      <button class="tab-btn" data-tab="leaderboard">📊 Leaderboard (1–100)</button>
-      <button class="tab-btn" data-tab="trades">⚡ Live Positions &amp; Trades</button>
-    </div>
-    <div class="tabs-right">
-      <label class="api-config">
-        <span>API:</span>
-        <input type="text" id="api-url-input" placeholder="Auto (same origin)" />
-        <button id="api-save-btn" class="btn-sm">Connect</button>
-      </label>
+      <button class="tab-btn active" data-tab="bracket">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 3v6h6M6 21v-6h6M18 12h-6M12 9v6"/>
+        </svg>
+        <span>Bracket</span>
+      </button>
+      <button class="tab-btn" data-tab="leaderboard">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
+        </svg>
+        <span>Leaderboard</span>
+      </button>
+      <button class="tab-btn" data-tab="trades">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+        </svg>
+        <span>Trades</span>
+      </button>
+      <button class="tab-btn mobile-only" data-tab="feed">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>
+        </svg>
+        <span>Markets &amp; Feed</span>
+      </button>
     </div>
   </nav>
 
@@ -74,12 +118,23 @@
         <div class="panel-header">
           <div>
             <h2 id="bracket-title">64-Bot Single-Elimination Bracket</h2>
-            <p class="muted" id="bracket-subtitle">Standard seeding (#1 vs #64). Every survivor resets to ₹2,000 (~$21.50 USDC) per round.</p>
+            <p class="muted" id="bracket-subtitle">Standard seeding (#1 vs #64). Survivors reset to ₹2,000 (~$21.50 USDC) each round.</p>
           </div>
           <div class="bracket-controls">
-            <button id="zoom-fit-btn" class="btn-sm">Compact View</button>
+            <button id="zoom-fit-btn" class="btn-sm desktop-only">Compact View</button>
           </div>
         </div>
+
+        <div id="mobile-round-pills" class="mobile-round-pills">
+          <button class="round-pill active" data-round="R64">R64</button>
+          <button class="round-pill" data-round="R32">R32</button>
+          <button class="round-pill" data-round="S16">Sweet 16</button>
+          <button class="round-pill" data-round="E8">Elite 8</button>
+          <button class="round-pill" data-round="F4">Final 4</button>
+          <button class="round-pill" data-round="FINALE">Finale</button>
+        </div>
+        <div id="mobile-bracket-list" class="mobile-bracket-list"></div>
+
         <div id="bracket-scroll" class="bracket-scroll">
           <div id="bracket-tree" class="bracket-tree"></div>
         </div>
@@ -89,8 +144,8 @@
       <div id="tab-leaderboard" class="tab-panel">
         <div class="panel-header">
           <div>
-            <h2>Preliminary &amp; Arena Leaderboard (1–100)</h2>
-            <p class="muted">Click any bot row to inspect its strategy JSON, open positions, and trade history.</p>
+            <h2>Arena Leaderboard (1–100)</h2>
+            <p class="muted">Tap any bot to inspect strategy parameters, open positions, and fills.</p>
           </div>
           <div class="filters">
             <input type="text" id="search-bot" placeholder="Search bot name..." />
@@ -104,10 +159,10 @@
             </select>
             <select id="filter-status">
               <option value="ALL">All Statuses</option>
-              <option value="ALIVE">ALIVE</option>
-              <option value="ELIMINATED">ELIMINATED</option>
-              <option value="LIQUIDATED">LIQUIDATED 💀</option>
-              <option value="CHAMPION">CHAMPION 👑</option>
+              <option value="ALIVE">Alive</option>
+              <option value="ELIMINATED">Eliminated</option>
+              <option value="LIQUIDATED">Liquidated</option>
+              <option value="CHAMPION">Champion</option>
             </select>
           </div>
         </div>
@@ -115,15 +170,15 @@
           <table class="arena-table">
             <thead>
               <tr>
-                <th data-sort="rank"># / Seed</th>
-                <th data-sort="name">Bot Name</th>
-                <th data-sort="archetype">Archetype</th>
-                <th data-sort="winrate">Win Rate</th>
-                <th data-sort="ls">L / S</th>
-                <th data-sort="lev">Max Lev</th>
-                <th data-sort="equity">Balance (₹ / USDC)</th>
+                <th data-sort="rank">Rank</th>
+                <th data-sort="name">Bot</th>
+                <th class="hide-sm" data-sort="archetype">Archetype</th>
+                <th class="hide-md" data-sort="winrate">W / L</th>
+                <th class="hide-md" data-sort="ls">L / S</th>
+                <th class="hide-md" data-sort="lev">Lev</th>
+                <th data-sort="equity">Balance</th>
                 <th data-sort="pnl">PnL %</th>
-                <th>Curve</th>
+                <th class="hide-sm">Curve</th>
                 <th>Status</th>
               </tr>
             </thead>
@@ -146,10 +201,9 @@
                     <th>Bot</th>
                     <th>Asset</th>
                     <th>Side</th>
-                    <th>Lev</th>
-                    <th>Entry</th>
-                    <th>Liq Px</th>
-                    <th>uPnL (₹ / $)</th>
+                    <th class="hide-sm">Entry</th>
+                    <th class="hide-sm">Liq Px</th>
+                    <th>uPnL</th>
                   </tr>
                 </thead>
                 <tbody id="positions-body"></tbody>
@@ -168,8 +222,8 @@
                     <th>Action</th>
                     <th>Asset</th>
                     <th>Side</th>
-                    <th>PnL</th>
-                    <th>Reason</th>
+                    <th>Result</th>
+                    <th class="hide-sm">Reason</th>
                   </tr>
                 </thead>
                 <tbody id="trades-body"></tbody>
@@ -178,22 +232,54 @@
           </div>
         </div>
       </div>
+
+      <!-- MOBILE MARKETS & KILL FEED PANEL -->
+      <div id="tab-feed" class="tab-panel">
+        <div class="mobile-feed-grid">
+          <div class="side-card">
+            <div class="side-header">
+              <h3>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+                <span>Meme Coin Perps</span>
+              </h3>
+              <span class="badge-live">Hyperliquid</span>
+            </div>
+            <div id="mobile-market-ticker" class="market-list"></div>
+          </div>
+          <div class="side-card">
+            <div class="side-header">
+              <h3>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                <span>Arena Cannon Feed</span>
+              </h3>
+              <span class="muted">Live Events</span>
+            </div>
+            <div id="mobile-kill-feed" class="kill-feed"></div>
+          </div>
+        </div>
+      </div>
     </section>
 
-    <!-- SIDEBAR: LIVE MARKET & KILL FEED -->
+    <!-- DESKTOP SIDEBAR: LIVE MARKET & KILL FEED -->
     <aside class="sidebar">
       <div class="side-card">
         <div class="side-header">
-          <h3>📈 Meme Coin Perps</h3>
-          <span class="badge-live">HYPERLIQUID</span>
+          <h3>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+            <span>Meme Coin Perps</span>
+          </h3>
+          <span class="badge-live">Hyperliquid</span>
         </div>
         <div id="market-ticker" class="market-list"></div>
       </div>
 
       <div class="side-card cannon-card">
         <div class="side-header">
-          <h3>💥 Hunger Games Cannon</h3>
-          <span class="muted">LIVE KILL FEED</span>
+          <h3>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <span>Arena Cannon Feed</span>
+          </h3>
+          <span class="muted">Live Events</span>
         </div>
         <div id="kill-feed" class="kill-feed"></div>
       </div>
@@ -208,29 +294,33 @@
         <div>
           <div class="modal-title-row">
             <h2 id="modal-bot-name">Bot Name</h2>
-            <span id="modal-bot-status" class="status-badge">ALIVE</span>
+            <span id="modal-bot-status" class="status-badge">Alive</span>
           </div>
           <p id="modal-bot-sub" class="muted">--</p>
         </div>
-        <button id="modal-close" class="close-btn">&times;</button>
+        <button id="modal-close" class="close-btn" aria-label="Close modal">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
       </div>
 
       <div class="modal-metrics">
         <div class="metric-box">
-          <span class="label">EQUITY (START <span id="modal-start-eq">--</span>)</span>
+          <span class="label">Equity (Start <span id="modal-start-eq">--</span>)</span>
           <span id="modal-equity" class="value">--</span>
         </div>
         <div class="metric-box">
-          <span class="label">PNL BREAKDOWN</span>
+          <span class="label">PnL Breakdown</span>
           <span id="modal-pnl" class="value">--</span>
-          <span id="modal-pnl-sub" class="muted" style="font-size:0.68rem">--</span>
+          <span id="modal-pnl-sub" class="muted" style="font-size:0.7rem">--</span>
         </div>
         <div class="metric-box">
-          <span class="label">CLOSED W / L</span>
+          <span class="label">Closed W / L</span>
           <span id="modal-wl" class="value">--</span>
         </div>
         <div class="metric-box">
-          <span class="label">ENTRIES (L / S)</span>
+          <span class="label">Entries (L / S)</span>
           <span id="modal-ls" class="value">--</span>
         </div>
       </div>
@@ -247,7 +337,7 @@
 
       <div class="modal-two-col">
         <div class="modal-section">
-          <h4>Strategy JSON</h4>
+          <h4>Strategy Configuration</h4>
           <pre id="modal-json" class="json-box"></pre>
         </div>
         <div class="modal-section">

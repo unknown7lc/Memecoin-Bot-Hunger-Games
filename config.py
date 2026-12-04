@@ -102,13 +102,13 @@ class TournamentConfig:
     )
     round_durations_min: Dict[str, int] = field(
         default_factory=lambda: {
-            "PRELIM": get_env_int("PRELIM_DURATION_MIN", 180),
-            "R64": get_env_int("R64_DURATION_MIN", 60),
-            "R32": get_env_int("R32_DURATION_MIN", 60),
-            "S16": get_env_int("S16_DURATION_MIN", 90),
-            "E8": get_env_int("E8_DURATION_MIN", 120),
-            "F4": get_env_int("F4_DURATION_MIN", 180),
-            "FINALE": get_env_int("FINALE_DURATION_MIN", 360),
+            "PRELIM": get_env_int("PRELIM_DURATION_MIN", 720),
+            "R64": get_env_int("R64_DURATION_MIN", 540),
+            "R32": get_env_int("R32_DURATION_MIN", 540),
+            "S16": get_env_int("S16_DURATION_MIN", 720),
+            "E8": get_env_int("E8_DURATION_MIN", 720),
+            "F4": get_env_int("F4_DURATION_MIN", 1080),
+            "FINALE": get_env_int("FINALE_DURATION_MIN", 1440),
         }
     )
     api_host: str = field(default_factory=lambda: os.getenv("API_HOST", "0.0.0.0"))

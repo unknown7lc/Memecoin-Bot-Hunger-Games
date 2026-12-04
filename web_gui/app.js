@@ -9,10 +9,28 @@
   let latestState = null;
   let sortCol = "rank";
   let sortAsc = true;
+  let mobileRound = "R64";
   let ws = null;
   let pollTimer = null;
 
   const $ = (id) => document.getElementById(id);
+
+  const ICONS = {
+    alert: `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+    skull: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><path d="M8 20v2h8v-2"/><path d="M12.5 17l-.5-1-.5 1h1z"/><path d="M16 20a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20"/></svg>`,
+    crown: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/></svg>`,
+    flame: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>`,
+    trophy: `<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>`,
+    scissors: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>`,
+    info: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>`,
+  };
+
+  function stripEmojis(str) {
+    return String(str || "")
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
 
   function fmtInr(usd, fx) {
     return "₹" + Math.round(usd * fx).toLocaleString("en-IN");
@@ -51,7 +69,7 @@
         return `${x.toFixed(1)},${y.toFixed(1)}`;
       })
       .join(" ");
-    const stroke = values[values.length - 1] >= values[0] ? "#10b981" : "#ef4444";
+    const stroke = values[values.length - 1] >= values[0] ? "#22c55e" : "#f43f5e";
     return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><polyline fill="none" stroke="${stroke}" stroke-width="1.8" points="${pts}"/></svg>`;
   }
 
@@ -72,7 +90,7 @@
         return `${x.toFixed(1)},${y.toFixed(1)}`;
       })
       .join(" ");
-    const stroke = values[values.length - 1] >= baselineUsd ? "#10b981" : "#ef4444";
+    const stroke = values[values.length - 1] >= baselineUsd ? "#22c55e" : "#f43f5e";
     return `<svg width="100%" height="${height}" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none">
       <line x1="0" y1="${baseY.toFixed(1)}" x2="${width}" y2="${baseY.toFixed(1)}" stroke="#475569" stroke-dasharray="4 4" stroke-width="1"/>
       <polyline fill="none" stroke="${stroke}" stroke-width="2.2" points="${pts}"/>
@@ -90,22 +108,29 @@
     return `<span class="${cls}">${tr.pnl_usd >= 0 ? "+" : ""}$${tr.pnl_usd.toFixed(2)}</span>`;
   }
 
+  function statusBadgeInner(status) {
+    if (status === "LIQUIDATED") return `${ICONS.skull}<span>Liquidated</span>`;
+    if (status === "CHAMPION") return `${ICONS.crown}<span>Champion</span>`;
+    return status === "ALIVE" ? "Alive" : "Eliminated";
+  }
+
+  function statusBadgeHtml(status) {
+    return `<span class="status-badge status-${status}">${statusBadgeInner(status)}</span>`;
+  }
+
   function buildStandardOrder64() {
     let seeds = [1, 2];
     while (seeds.length < 64) {
       const nextSum = seeds.length * 2 + 1;
       const expanded = [];
-      for (const s of seeds) {
-        expanded.push(s, nextSum - s);
-      }
+      for (const s of seeds) expanded.push(s, nextSum - s);
       seeds = expanded;
     }
     return seeds;
   }
 
   function setConnection(status, text) {
-    const badge = $("conn-badge");
-    badge.className = `hud-pill conn-pill ${status}`;
+    $("conn-badge").className = `conn-pill ${status}`;
     $("conn-text").textContent = text;
   }
 
@@ -113,7 +138,7 @@
     const t = state.tournament;
     if (!t) return;
     $("hud-round").textContent = `${t.phase} · ${t.current_round}`;
-    $("hud-timer").textContent = t.phase === "COMPLETED" ? "FINISHED" : fmtCountdown(t.round_ends_at);
+    $("hud-timer").textContent = t.phase === "COMPLETED" ? "Finished" : fmtCountdown(t.round_ends_at);
     const alive = state.bots.filter((b) => b.status === "ALIVE" || b.status === "CHAMPION").length;
     const dead = state.bots.filter((b) => b.status === "ELIMINATED" || b.status === "LIQUIDATED").length;
     $("hud-alive").textContent = `${alive} / ${state.bots.length}`;
@@ -135,24 +160,23 @@
 
   function renderBracket(state) {
     const container = $("bracket-tree");
+    const mobileList = $("mobile-bracket-list");
     const t = state.tournament;
     if (!t) return;
     const fx = t.usd_inr_rate || 93.02;
     const botById = new Map(state.bots.map((b) => [b.id, b]));
     const roundsOrder = ["R64", "R32", "S16", "E8", "F4", "FINALE"];
 
-    // Group actual matchups by round
     const byRound = {};
     for (const r of roundsOrder) byRound[r] = [];
     for (const m of state.matchups || []) {
       if (byRound[m.round_code]) byRound[m.round_code].push(m);
     }
 
-    // If still in PRELIM, render a projected R64 preview from live rankings
     let isProjected = false;
     if (t.current_round === "PRELIM" && byRound.R64.length === 0) {
       isProjected = true;
-      $("bracket-title").textContent = "Projected 64-Bot Single-Elimination Bracket (Live Seeding)";
+      $("bracket-title").textContent = "Projected 64-Bot Bracket (Live Seeding)";
       const sorted = [...state.bots].sort((a, b) => b.pnl_pct - a.pnl_pct || a.id - b.id);
       const order = buildStandardOrder64();
       for (let i = 0; i < 32; i++) {
@@ -195,12 +219,12 @@
       else if (isLoser || status === "ELIMINATED") cls += " eliminated";
 
       const pCls = pnl >= 0 ? "pos-text" : "neg-text";
-      const skull = status === "LIQUIDATED" ? " 💀" : "";
+      const liqIcon = status === "LIQUIDATED" ? `<span class="neg-text" title="Liquidated">${ICONS.skull}</span>` : "";
       return `
         <div class="${cls}" data-bot-id="${botId}" title="${name} | ${fmtDual(eqUsd, fx)}">
           <span class="slot-left">
             <span class="seed-tag">#${seed}</span>
-            <span class="bot-label">${name}${skull}</span>
+            <span class="bot-label">${name}${liqIcon}</span>
           </span>
           <span class="slot-right">
             <div class="${pCls}">${pnl >= 0 ? "+" : ""}${pnl.toFixed(1)}%</div>
@@ -210,17 +234,16 @@
       `;
     }
 
+    function cardHtml(m) {
+      const upsetCls = m.is_upset ? " upset" : "";
+      return `<div class="match-card${upsetCls}">
+        ${slotHtml(m.bot_a_id, m.bot_a_seed, m.bot_a_pnl_pct, m.bot_a_equity_usd, m)}
+        ${slotHtml(m.bot_b_id, m.bot_b_seed, m.bot_b_pnl_pct, m.bot_b_equity_usd, m)}
+      </div>`;
+    }
+
     function colHtml(title, matches) {
-      const cards = matches
-        .map((m) => {
-          const upsetCls = m.is_upset ? " upset" : "";
-          return `<div class="match-card${upsetCls}">
-            ${slotHtml(m.bot_a_id, m.bot_a_seed, m.bot_a_pnl_pct, m.bot_a_equity_usd, m)}
-            ${slotHtml(m.bot_b_id, m.bot_b_seed, m.bot_b_pnl_pct, m.bot_b_equity_usd, m)}
-          </div>`;
-        })
-        .join("");
-      return `<div class="bracket-col"><div class="bracket-col-title">${title}</div>${cards}</div>`;
+      return `<div class="bracket-col"><div class="bracket-col-title">${title}</div>${matches.map(cardHtml).join("")}</div>`;
     }
 
     function sliceHalf(roundCode, totalCount, isRight) {
@@ -261,15 +284,12 @@
     const champ = t.champion_bot_id ? botById.get(t.champion_bot_id) : null;
     const centerHtml = `
       <div class="bracket-col center-finale">
-        <div class="bracket-col-title">GRAND FINALE</div>
-        <div class="match-card${fin.is_upset ? " upset" : ""}">
-          ${slotHtml(fin.bot_a_id, fin.bot_a_seed, fin.bot_a_pnl_pct, fin.bot_a_equity_usd, fin)}
-          ${slotHtml(fin.bot_b_id, fin.bot_b_seed, fin.bot_b_pnl_pct, fin.bot_b_equity_usd, fin)}
-        </div>
+        <div class="bracket-col-title">Grand Finale</div>
+        ${cardHtml(fin)}
         <div class="trophy-box">
-          <div class="trophy-emoji">🏆</div>
-          <div class="muted" style="font-size:0.68rem">CHAMPION (REAL ₹2,000)</div>
-          <div class="trophy-name">${champ ? champ.name : isProjected ? "SEEDING LIVE" : "TBD"}</div>
+          <div class="trophy-icon">${ICONS.trophy}</div>
+          <div class="muted" style="font-size:0.69rem">Champion (Real ₹2,000)</div>
+          <div class="trophy-name">${champ ? champ.name : isProjected ? "Seeding Live" : "TBD"}</div>
         </div>
       </div>
     `;
@@ -288,7 +308,12 @@
       colHtml("R64 (R)", sliceHalf("R64", 32, true)),
     ].join("");
 
-    container.querySelectorAll("[data-bot-id]").forEach((el) => {
+    const activeRoundMatches = byRound[mobileRound] || [];
+    mobileList.innerHTML = activeRoundMatches.length
+      ? activeRoundMatches.map(cardHtml).join("")
+      : `<div class="muted" style="padding:1rem 0">Matchups for ${mobileRound} will unlock when the prior round finishes.</div>`;
+
+    document.querySelectorAll("[data-bot-id]").forEach((el) => {
       el.addEventListener("click", () => openBotModal(Number(el.dataset.botId)));
     });
   }
@@ -334,22 +359,21 @@
     const html = [];
     rows.forEach((b, i) => {
       if (sortCol === "rank" && sortAsc && i === 64 && rows.length > 64) {
-        html.push(`<tr class="cutoff-row"><td colspan="10">✂️ TOP 64 QUALIFICATION CUTOFF — SEEDS #65–#100 ELIMINATED ✂️</td></tr>`);
+        html.push(`<tr class="cutoff-row"><td colspan="10"><span class="cutoff-inner">${ICONS.scissors}<span>Top 64 Qualification Cutoff — Seeds #65–#100 Eliminated</span></span></td></tr>`);
       }
       const pCls = b.pnl_pct >= 0 ? "pos-text" : "neg-text";
-      const statusText = b.status === "LIQUIDATED" ? "LIQUIDATED 💀" : b.status === "CHAMPION" ? "CHAMPION 👑" : b.status;
       html.push(`
         <tr data-bot-id="${b.id}">
           <td class="mono">#${b.rank}</td>
           <td><strong>${b.name}</strong></td>
-          <td class="muted">${b.archetype}</td>
-          <td class="mono">${b.winrate.toFixed(0)}% (${b.wins}W/${b.losses}L)</td>
-          <td class="mono">${b.long_trades}L / ${b.short_trades}S</td>
-          <td class="mono">${b.max_leverage_used || b.preferred_leverage}x</td>
+          <td class="muted hide-sm">${b.archetype}</td>
+          <td class="mono hide-md">${b.winrate.toFixed(0)}% (${b.wins}W/${b.losses}L)</td>
+          <td class="mono hide-md">${b.long_trades}L / ${b.short_trades}S</td>
+          <td class="mono hide-md">${b.max_leverage_used || b.preferred_leverage}x</td>
           <td class="mono">${fmtDual(b.equity_usd, fx)}</td>
           <td class="mono ${pCls}">${b.pnl_pct >= 0 ? "+" : ""}${b.pnl_pct.toFixed(2)}%</td>
-          <td>${buildSparkline(b.equity_history)}</td>
-          <td><span class="status-badge status-${b.status}">${statusText}</span></td>
+          <td class="hide-sm">${buildSparkline(b.equity_history)}</td>
+          <td>${statusBadgeHtml(b.status)}</td>
         </tr>
       `);
     });
@@ -369,22 +393,21 @@
     $("positions-body").innerHTML = positions.slice(0, 60).map((p) => {
       const bot = botById.get(p.bot_id);
       const uCls = p.unrealized_pnl_usd >= 0 ? "pos-text" : "neg-text";
-      const badge = p.is_new_token ? `<span class="new-token-badge">⚠️ NEW</span>` : "";
+      const badge = p.is_new_token ? `<span class="new-token-badge">${ICONS.alert}<span>NEW</span></span>` : "";
       return `
         <tr data-bot-id="${p.bot_id}">
           <td>${bot ? bot.name : p.bot_id}</td>
           <td><strong>${p.coin}</strong>${badge}</td>
-          <td class="${p.side === "LONG" ? "pos-text" : "neg-text"}">${p.side}</td>
-          <td class="mono">${p.leverage}x</td>
-          <td class="mono">${fmtPx(p.entry_price)}</td>
-          <td class="mono">${fmtPx(p.liquidation_price)}</td>
+          <td class="${p.side === "LONG" ? "pos-text" : "neg-text"}">${p.leverage}x ${p.side}</td>
+          <td class="mono hide-sm">${fmtPx(p.entry_price)}</td>
+          <td class="mono hide-sm">${fmtPx(p.liquidation_price)}</td>
           <td class="mono ${uCls}">${p.unrealized_pnl_usd >= 0 ? "+" : ""}${fmtDual(p.unrealized_pnl_usd, fx)}</td>
         </tr>
       `;
-    }).join("") || `<tr><td colspan="7" class="muted">No open positions right now.</td></tr>`;
+    }).join("") || `<tr><td colspan="6" class="muted">No open positions right now.</td></tr>`;
 
     $("trades-body").innerHTML = (state.recent_trades || []).slice(0, 60).map((tr) => {
-      const badge = tr.is_new_token ? `<span class="new-token-badge">⚠️</span>` : "";
+      const badge = tr.is_new_token ? `<span class="new-token-badge">${ICONS.alert}<span>NEW</span></span>` : "";
       return `
         <tr data-bot-id="${tr.bot_id}">
           <td>${tr.bot_name}</td>
@@ -392,7 +415,7 @@
           <td><strong>${tr.coin}</strong>${badge}</td>
           <td class="${tr.side === "LONG" ? "pos-text" : "neg-text"}">${tr.leverage}x ${tr.side}</td>
           <td class="mono">${formatTradeAmount(tr)}</td>
-          <td class="muted">${tr.reason}</td>
+          <td class="muted hide-sm">${tr.reason}</td>
         </tr>
       `;
     }).join("") || `<tr><td colspan="6" class="muted">No trades recorded yet.</td></tr>`;
@@ -402,17 +425,17 @@
     });
   }
 
-  function renderSidebar(state) {
+  function renderFeeds(state) {
     const markets = state.markets || [];
-    $("market-ticker").innerHTML = markets.map((m) => {
+    const marketHtml = markets.map((m) => {
       const chg = m.change_15m_pct || 0;
       const cCls = chg >= 0 ? "pos-text" : "neg-text";
-      const badge = m.is_new_token ? `<span class="new-token-badge">⚠️ NEW TOKEN</span>` : "";
+      const badge = m.is_new_token ? `<span class="new-token-badge">${ICONS.alert}<span>NEW TOKEN</span></span>` : "";
       return `
         <div class="market-row">
           <div>
             <strong>${m.coin}</strong>${badge}
-            <div class="muted" style="font-size:0.68rem">Max ${m.max_leverage}x · Vol $${(m.day_volume_usd / 1e6).toFixed(1)}M</div>
+            <div class="muted" style="font-size:0.69rem">Max ${m.max_leverage}x · Vol $${(m.day_volume_usd / 1e6).toFixed(1)}M</div>
           </div>
           <div style="text-align:right" class="mono">
             <div>${fmtPx(m.mark_px)}</div>
@@ -423,10 +446,27 @@
     }).join("") || `<div class="muted">Loading Hyperliquid markets...</div>`;
 
     const feed = state.kill_feed || [];
-    $("kill-feed").innerHTML = feed.map((k) => {
+    const feedHtml = feed.map((k) => {
       const ts = new Date(k.timestamp * 1000).toLocaleTimeString();
-      return `<div class="kill-item ${k.event_type}"><div>${k.message}</div><div class="muted" style="font-size:0.66rem;margin-top:2px">${ts}</div></div>`;
+      const icon = k.event_type === "LIQUIDATION" ? ICONS.skull
+        : k.event_type === "UPSET" ? ICONS.flame
+        : k.event_type === "CHAMPION" ? ICONS.crown
+        : ICONS.info;
+      return `
+        <div class="kill-item ${k.event_type}">
+          <span class="kill-icon">${icon}</span>
+          <div>
+            <div>${stripEmojis(k.message)}</div>
+            <div class="muted" style="font-size:0.67rem;margin-top:2px">${ts}</div>
+          </div>
+        </div>
+      `;
     }).join("") || `<div class="muted">Awaiting first Arena event...</div>`;
+
+    $("market-ticker").innerHTML = marketHtml;
+    $("mobile-market-ticker").innerHTML = marketHtml;
+    $("kill-feed").innerHTML = feedHtml;
+    $("mobile-kill-feed").innerHTML = feedHtml;
   }
 
   function renderAll(state) {
@@ -435,7 +475,7 @@
     renderBracket(state);
     renderLeaderboard(state);
     renderPositionsAndTrades(state);
-    renderSidebar(state);
+    renderFeeds(state);
   }
 
   async function openBotModal(botId) {
@@ -465,8 +505,9 @@
     const unrlPnl = Number(detail.unrealized_pnl_usd || 0);
 
     $("modal-bot-name").textContent = `${detail.seed ? `#${detail.seed} ` : ""}${detail.name}`;
-    $("modal-bot-status").textContent = detail.status;
-    $("modal-bot-status").className = `status-badge status-${detail.status}`;
+    const statusEl = $("modal-bot-status");
+    statusEl.className = `status-badge status-${detail.status}`;
+    statusEl.innerHTML = statusBadgeInner(detail.status);
     $("modal-bot-sub").textContent = `${detail.archetype} · ${detail.timeframe} · ${detail.direction_bias} · ${detail.config?.thesis || ""}`;
     $("modal-start-eq").textContent = `$${startUsd.toFixed(2)}`;
     $("modal-equity").textContent = fmtDual(detail.equity_usd, fx);
@@ -482,7 +523,8 @@
     $("modal-positions").innerHTML = ops.length
       ? ops.map((p) => {
           const roePct = p.margin_usd > 0 ? (p.unrealized_pnl_usd / p.margin_usd) * 100 : 0;
-          return `<div class="market-row"><span><strong>${p.coin}</strong> ${p.is_new_token ? "⚠️ NEW TOKEN" : ""} · ${p.leverage}x ${p.side} ($${p.margin_usd.toFixed(2)} margin) @ ${fmtPx(p.entry_price)} → Mark ${fmtPx(p.mark_price)} (Liq ${fmtPx(p.liquidation_price)})</span><span class="mono ${p.unrealized_pnl_usd >= 0 ? "pos-text" : "neg-text"}">${p.unrealized_pnl_usd >= 0 ? "+" : ""}${fmtDual(p.unrealized_pnl_usd, fx)} (${roePct >= 0 ? "+" : ""}${roePct.toFixed(1)}% ROE)</span></div>`;
+          const badge = p.is_new_token ? `<span class="new-token-badge">${ICONS.alert}<span>NEW</span></span>` : "";
+          return `<div class="market-row"><span><strong>${p.coin}</strong>${badge} · ${p.leverage}x ${p.side} ($${p.margin_usd.toFixed(2)} margin) @ ${fmtPx(p.entry_price)} → Mark ${fmtPx(p.mark_price)} (Liq ${fmtPx(p.liquidation_price)})</span><span class="mono ${p.unrealized_pnl_usd >= 0 ? "pos-text" : "neg-text"}">${p.unrealized_pnl_usd >= 0 ? "+" : ""}${fmtDual(p.unrealized_pnl_usd, fx)} (${roePct >= 0 ? "+" : ""}${roePct.toFixed(1)}% ROE)</span></div>`;
         }).join("")
       : `<div class="muted">No open positions.</div>`;
 
@@ -501,23 +543,19 @@
     try {
       const res = await fetch(`${apiBase}/api/state`);
       if (res.ok) {
-        const data = await res.json();
-        renderAll(data);
-        setConnection("live", "POLL LIVE");
+        renderAll(await res.json());
+        setConnection("live", "Live");
       }
     } catch (_) {
-      setConnection("offline", "OFFLINE");
+      setConnection("offline", "Offline");
     }
   }
 
   function connectTransport() {
-    if (ws) {
-      try { ws.close(); } catch (_) {}
-      ws = null;
-    }
+    if (ws) { try { ws.close(); } catch (_) {} ws = null; }
     if (pollTimer) clearInterval(pollTimer);
     if (!apiBase) {
-      setConnection("offline", "SET API URL");
+      setConnection("offline", "Set API");
       return;
     }
     $("api-url-input").value = apiBase;
@@ -526,16 +564,16 @@
     const wsUrl = apiBase.replace(/^http/, "ws") + "/ws";
     try {
       ws = new WebSocket(wsUrl);
-      ws.onopen = () => setConnection("live", "LIVE WS");
+      ws.onopen = () => setConnection("live", "Live WS");
       ws.onmessage = (ev) => {
         try {
           renderAll(JSON.parse(ev.data));
-          setConnection("live", "LIVE WS");
+          setConnection("live", "Live WS");
         } catch (_) {}
       };
-      ws.onerror = () => setConnection("offline", "RECONNECTING");
+      ws.onerror = () => setConnection("offline", "Reconnecting");
       ws.onclose = () => {
-        setConnection("offline", "POLL FALLBACK");
+        setConnection("offline", "Polling");
         pollTimer = setInterval(fetchSnapshot, 5000);
       };
     } catch (_) {
@@ -543,13 +581,21 @@
     }
   }
 
-  // Event listeners
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
       document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
       btn.classList.add("active");
       $(`tab-${btn.dataset.tab}`).classList.add("active");
+    });
+  });
+
+  document.querySelectorAll(".round-pill").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      document.querySelectorAll(".round-pill").forEach((p) => p.classList.remove("active"));
+      pill.classList.add("active");
+      mobileRound = pill.dataset.round;
+      if (latestState) renderBracket(latestState);
     });
   });
 
@@ -572,11 +618,16 @@
     $("zoom-fit-btn").textContent = tree.classList.contains("compact") ? "Full Width" : "Compact View";
   });
 
+  $("api-toggle-btn").addEventListener("click", () => {
+    $("api-drawer").classList.toggle("hidden");
+  });
+
   $("api-save-btn").addEventListener("click", () => {
     const val = $("api-url-input").value.trim().replace(/\/+$/, "");
     if (val) {
       apiBase = val;
       localStorage.setItem("hg_api_base", val);
+      $("api-drawer").classList.add("hidden");
       connectTransport();
     }
   });
