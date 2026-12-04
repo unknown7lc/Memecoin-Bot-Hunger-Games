@@ -55,6 +55,41 @@
     return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><polyline fill="none" stroke="${stroke}" stroke-width="1.8" points="${pts}"/></svg>`;
   }
 
+  function buildEquityChart(values, baselineUsd, width = 780, height = 96) {
+    if (!values || values.length < 2) {
+      return `<div class="muted" style="padding:1.8rem;text-align:center">Awaiting equity ticks (baseline $${baselineUsd.toFixed(2)})</div>`;
+    }
+    const min = Math.min(...values, baselineUsd);
+    const max = Math.max(...values, baselineUsd);
+    const span = max - min || 0.1;
+    const padY = 10;
+    const innerH = height - padY * 2;
+    const baseY = padY + innerH - ((baselineUsd - min) / span) * innerH;
+    const pts = values
+      .map((v, i) => {
+        const x = (i / (values.length - 1)) * width;
+        const y = padY + innerH - ((v - min) / span) * innerH;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(" ");
+    const stroke = values[values.length - 1] >= baselineUsd ? "#10b981" : "#ef4444";
+    return `<svg width="100%" height="${height}" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none">
+      <line x1="0" y1="${baseY.toFixed(1)}" x2="${width}" y2="${baseY.toFixed(1)}" stroke="#475569" stroke-dasharray="4 4" stroke-width="1"/>
+      <polyline fill="none" stroke="${stroke}" stroke-width="2.2" points="${pts}"/>
+      <text x="6" y="13" fill="#94a3b8" font-size="11" font-family="JetBrains Mono">$${max.toFixed(2)}</text>
+      <text x="6" y="${height - 4}" fill="#94a3b8" font-size="11" font-family="JetBrains Mono">$${min.toFixed(2)}</text>
+      <text x="${width - 96}" y="${Math.max(12, baseY - 4).toFixed(1)}" fill="#94a3b8" font-size="10" font-family="JetBrains Mono">Start $${baselineUsd.toFixed(2)}</text>
+    </svg>`;
+  }
+
+  function formatTradeAmount(tr) {
+    if (tr.action === "OPEN") {
+      return `<span class="muted">Fee $${tr.fee_usd.toFixed(2)}</span>`;
+    }
+    const cls = tr.pnl_usd >= 0 ? "pos-text" : "neg-text";
+    return `<span class="${cls}">${tr.pnl_usd >= 0 ? "+" : ""}$${tr.pnl_usd.toFixed(2)}</span>`;
+  }
+
   function buildStandardOrder64() {
     let seeds = [1, 2];
     while (seeds.length < 64) {
@@ -265,10 +300,15 @@
     const archFilter = $("filter-archetype").value;
     const statusFilter = $("filter-status").value;
 
-    let rows = state.bots.map((b, idx) => {
+    const rankedList = [...state.bots].sort(
+      (a, b) => (a.seed || 999) - (b.seed || 999) || b.pnl_pct - a.pnl_pct || a.id - b.id
+    );
+    const rankMap = new Map(rankedList.map((b, i) => [b.id, b.seed || i + 1]));
+
+    let rows = state.bots.map((b) => {
       const totalTrades = b.wins + b.losses;
       const winrate = totalTrades > 0 ? (b.wins / totalTrades) * 100 : 0;
-      return { ...b, rank: b.seed || idx + 1, winrate };
+      return { ...b, rank: rankMap.get(b.id) || b.id, winrate };
     });
 
     if (search) rows = rows.filter((b) => b.name.toLowerCase().includes(search));
@@ -344,7 +384,6 @@
     }).join("") || `<tr><td colspan="7" class="muted">No open positions right now.</td></tr>`;
 
     $("trades-body").innerHTML = (state.recent_trades || []).slice(0, 60).map((tr) => {
-      const pCls = tr.pnl_usd >= 0 ? "pos-text" : "neg-text";
       const badge = tr.is_new_token ? `<span class="new-token-badge">⚠️</span>` : "";
       return `
         <tr data-bot-id="${tr.bot_id}">
@@ -352,7 +391,7 @@
           <td class="mono">${tr.action}</td>
           <td><strong>${tr.coin}</strong>${badge}</td>
           <td class="${tr.side === "LONG" ? "pos-text" : "neg-text"}">${tr.leverage}x ${tr.side}</td>
-          <td class="mono ${pCls}">${tr.pnl_usd >= 0 ? "+" : ""}$${tr.pnl_usd.toFixed(2)}</td>
+          <td class="mono">${formatTradeAmount(tr)}</td>
           <td class="muted">${tr.reason}</td>
         </tr>
       `;
@@ -421,26 +460,35 @@
     }
     if (!detail) return;
     const fx = latestState?.tournament?.usd_inr_rate || 93.02;
+    const startUsd = latestState?.tournament?.initial_capital_usd || 21.50;
+    const realPnl = Number(detail.realized_pnl_usd || 0);
+    const unrlPnl = Number(detail.unrealized_pnl_usd || 0);
+
     $("modal-bot-name").textContent = `${detail.seed ? `#${detail.seed} ` : ""}${detail.name}`;
     $("modal-bot-status").textContent = detail.status;
     $("modal-bot-status").className = `status-badge status-${detail.status}`;
     $("modal-bot-sub").textContent = `${detail.archetype} · ${detail.timeframe} · ${detail.direction_bias} · ${detail.config?.thesis || ""}`;
+    $("modal-start-eq").textContent = `$${startUsd.toFixed(2)}`;
     $("modal-equity").textContent = fmtDual(detail.equity_usd, fx);
     $("modal-pnl").textContent = `${detail.pnl_pct >= 0 ? "+" : ""}${detail.pnl_pct.toFixed(2)}%`;
     $("modal-pnl").className = `value ${detail.pnl_pct >= 0 ? "pos-text" : "neg-text"}`;
+    $("modal-pnl-sub").textContent = `Realized ${realPnl >= 0 ? "+" : ""}$${realPnl.toFixed(2)} | Open ${unrlPnl >= 0 ? "+" : ""}$${unrlPnl.toFixed(2)}`;
     $("modal-wl").textContent = `${detail.wins}W / ${detail.losses}L`;
     $("modal-ls").textContent = `${detail.long_trades}L / ${detail.short_trades}S`;
-    $("modal-sparkline").innerHTML = buildSparkline(detail.equity_history, 780, 92);
+    $("modal-sparkline").innerHTML = buildEquityChart(detail.equity_history, startUsd, 780, 92);
     $("modal-json").textContent = JSON.stringify(detail.config, null, 2);
 
     const ops = detail.open_positions || [];
     $("modal-positions").innerHTML = ops.length
-      ? ops.map((p) => `<div class="market-row"><span><strong>${p.coin}</strong> ${p.is_new_token ? "⚠️ NEW TOKEN" : ""} · ${p.leverage}x ${p.side} @ ${fmtPx(p.entry_price)} (Liq ${fmtPx(p.liquidation_price)})</span><span class="mono ${p.unrealized_pnl_usd >= 0 ? "pos-text" : "neg-text"}">${fmtDual(p.unrealized_pnl_usd, fx)}</span></div>`).join("")
+      ? ops.map((p) => {
+          const roePct = p.margin_usd > 0 ? (p.unrealized_pnl_usd / p.margin_usd) * 100 : 0;
+          return `<div class="market-row"><span><strong>${p.coin}</strong> ${p.is_new_token ? "⚠️ NEW TOKEN" : ""} · ${p.leverage}x ${p.side} ($${p.margin_usd.toFixed(2)} margin) @ ${fmtPx(p.entry_price)} → Mark ${fmtPx(p.mark_price)} (Liq ${fmtPx(p.liquidation_price)})</span><span class="mono ${p.unrealized_pnl_usd >= 0 ? "pos-text" : "neg-text"}">${p.unrealized_pnl_usd >= 0 ? "+" : ""}${fmtDual(p.unrealized_pnl_usd, fx)} (${roePct >= 0 ? "+" : ""}${roePct.toFixed(1)}% ROE)</span></div>`;
+        }).join("")
       : `<div class="muted">No open positions.</div>`;
 
     const trs = detail.trade_history || [];
     $("modal-trades").innerHTML = trs.length
-      ? trs.slice(0, 30).map((t) => `<div><span class="mono">${t.action}</span> <strong>${t.coin}</strong> ${t.leverage}x ${t.side} · <span class="mono ${t.pnl_usd >= 0 ? "pos-text" : "neg-text"}">$${t.pnl_usd.toFixed(2)}</span> <span class="muted">(${t.reason})</span></div>`).join("")
+      ? trs.slice(0, 30).map((t) => `<div><span class="mono">${t.action}</span> <strong>${t.coin}</strong> ${t.leverage}x ${t.side} · <span class="mono">${formatTradeAmount(t)}</span> <span class="muted">(${t.reason})</span></div>`).join("")
       : `<div class="muted">No trades executed yet.</div>`;
   }
 

@@ -66,8 +66,14 @@ ARCHETYPE_THESES = {
 
 
 def _clean_name(raw: str) -> str:
-    cleaned = re.sub(r"[^A-Za-z0-9_]", "", raw or "")
-    return cleaned[:24]
+    text = (raw or "").strip()
+    # Reject robotic parameter-dump names from small LLMs (e.g. "PENGU_1m_both_5_60_4_14_")
+    if "_" in text or any(tf in text.lower() for tf in ("1m", "3m", "5m", "both", "biased")):
+        return ""
+    cleaned = re.sub(r"[^A-Za-z0-9]", "", text)
+    if len(cleaned) < 4 or cleaned.isdigit():
+        return ""
+    return cleaned[:22]
 
 
 def _archetype_params(archetype: str, rng: random.Random, idx: int) -> Dict[str, Any]:

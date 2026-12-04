@@ -1,0 +1,3 @@
+-r requirements.txt
+hyperliquid-python-sdk>=0.9.0
+eth-account>=0.11.0
