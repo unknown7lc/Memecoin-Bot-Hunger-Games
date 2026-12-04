@@ -1,0 +1,53 @@
+name: X Milestone Screenshot to Telegram
+
+on:
+  repository_dispatch:
+    types: [x-milestone]
+  workflow_dispatch:
+    inputs:
+      view:
+        description: "Screenshot view (bracket | leaderboard | inspector)"
+        required: true
+        default: "bracket"
+      bot_id:
+        description: "Optional bot ID for inspector modal"
+        required: false
+        default: ""
+      caption:
+        description: "Ready-to-post X caption"
+        required: false
+        default: "Memecoin Bot Hunger Games — Live Update"
+      url:
+        description: "Dashboard URL"
+        required: false
+        default: "https://hunger-games-arena-production.up.railway.app"
+
+jobs:
+  screenshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install screenshot dependencies
+        run: |
+          pip install aiohttp python-dotenv playwright
+          playwright install chromium
+      - name: Capture and send screenshot to Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          EVENT_VIEW: ${{ github.event.client_payload.view || github.event.inputs.view || 'bracket' }}
+          EVENT_BOT_ID: ${{ github.event.client_payload.bot_id || github.event.inputs.bot_id || '' }}
+          EVENT_CAPTION: ${{ github.event.client_payload.caption || github.event.inputs.caption || '' }}
+          EVENT_URL: ${{ github.event.client_payload.url || github.event.inputs.url || 'https://hunger-games-arena-production.up.railway.app' }}
+        run: |
+          ARGS=(--url "$EVENT_URL" --view "$EVENT_VIEW" --telegram)
+          if [ -n "$EVENT_BOT_ID" ]; then
+            ARGS+=(--bot-id "$EVENT_BOT_ID")
+          fi
+          if [ -n "$EVENT_CAPTION" ]; then
+            ARGS+=(--caption "$EVENT_CAPTION")
+          fi
+          python engine/x_screenshot.py "${ARGS[@]}"

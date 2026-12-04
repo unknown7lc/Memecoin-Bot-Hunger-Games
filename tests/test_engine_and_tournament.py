@@ -39,7 +39,7 @@ def test_full_tournament_progression_and_liquidation(tmp_path, monkeypatch):
     x_dir = tmp_path / "x_posts"
     monkeypatch.setattr(arena_engine, "X_POSTS_DIR", x_dir)
     monkeypatch.setattr("engine.x_content_generator.X_POSTS_DIR", x_dir)
-    for fn_name in ("generate_kickoff_post", "generate_prelim_post", "generate_bracket_reveal_post", "generate_upset_post", "generate_final4_post", "generate_champion_post"):
+    for fn_name in ("generate_kickoff_post", "generate_prelim_post", "generate_bracket_reveal_post", "generate_upset_post", "generate_final4_post", "generate_champion_post", "generate_round_post"):
         fn = getattr(arena_engine, fn_name)
         monkeypatch.setattr(arena_engine, fn_name, lambda *a, _fn=fn, **kw: _fn(*a, out_dir=x_dir, **kw))
 

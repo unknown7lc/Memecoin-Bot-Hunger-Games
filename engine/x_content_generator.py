@@ -110,3 +110,24 @@ def generate_champion_post(
     )
     guide = "Screenshot of the Champion Banner + Telegram Phone Notification showing its first live trade."
     return _write_post("06_champion_live_launch.md", "Milestone 6: Champion Live Launch", post, guide, out_dir)
+
+
+def generate_round_post(
+    round_code: str,
+    survivors_count: int,
+    leader_name: str,
+    leader_pnl_pct: float,
+    liquidations_count: int,
+    biggest_upset: Optional[str] = None,
+    out_dir: Path = X_POSTS_DIR,
+) -> Path:
+    upset_line = f"\nBiggest upset: {biggest_upset}\n" if biggest_upset else "\n"
+    post = (
+        f"{round_code} is COMPLETE in the Memecoin Bot Hunger Games.\n\n"
+        f"{survivors_count} bots advance and reset to ₹2,000 (~$21.50 USDC) for the next round.\n"
+        f"Top performer: {leader_name} ({leader_pnl_pct:+.2f}%) | Liquidations: {liquidations_count}"
+        f"{upset_line}"
+        f"\nNext elimination round is live now."
+    )
+    guide = f"Screenshot of the updated {round_code} bracket advancing to the next round."
+    return _write_post(f"round_{round_code.lower()}.md", f"Round Complete: {round_code}", post, guide, out_dir)

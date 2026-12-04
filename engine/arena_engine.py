@@ -6,6 +6,7 @@ import argparse
 import asyncio
 import html
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -40,6 +41,7 @@ from engine.x_content_generator import (  # noqa: E402
     generate_final4_post,
     generate_kickoff_post,
     generate_prelim_post,
+    generate_round_post,
     generate_upset_post,
 )
 
@@ -114,10 +116,90 @@ class ArenaEngine:
                 f"100 bots entered the Preliminary Arena with ₹{self.cfg.initial_capital_inr:,.0f} (${self.cfg.initial_capital_usd:.2f} USDC) each!",
             )
             p = generate_kickoff_post(len(bots))
-            await self._push_x_post_telegram(p)
+            await self._push_x_post_telegram(p, view="leaderboard")
 
-    async def _push_x_post_telegram(self, path: Path) -> None:
+    @staticmethod
+    def _extract_x_copy(path: Path) -> str:
+        raw = path.read_text(encoding="utf-8")
+        if "## Ready-to-Post X Copy" in raw and "## Exact Screenshot" in raw:
+            after = raw.split("## Ready-to-Post X Copy", 1)[1]
+            return after.split("## Exact Screenshot", 1)[0].strip()
+        return raw.strip()
+
+    async def _push_x_post_telegram(
+        self,
+        path: Path,
+        view: str = "bracket",
+        bot_id: Optional[int] = None,
+    ) -> None:
+        if not self.telegram.enabled:
+            return
         try:
+            x_copy = self._extract_x_copy(path)
+            dashboard_url = os.getenv(
+                "PUBLIC_DASHBOARD_URL", "https://hunger-games-arena-production.up.railway.app"
+            ).strip()
+
+            # Option A: Cloudflare Browser Rendering REST API (free tier)
+            cf_acc = os.getenv("CF_ACCOUNT_ID", "").strip()
+            cf_tok = os.getenv("CF_API_TOKEN", "").strip()
+            if cf_acc and cf_tok and dashboard_url:
+                tab_js = (
+                    "setTimeout(() => {"
+                    " const lb = document.querySelector('button.tab-btn[data-tab=\"leaderboard\"]');"
+                    " const br = document.querySelector('button.tab-btn[data-tab=\"bracket\"]');"
+                    f" if ('{view}' === 'leaderboard' && lb) lb.click();"
+                    f" else if ('{view}' === 'inspector' && lb) {{ lb.click(); setTimeout(() => {{ const r = document.querySelector('#leaderboard-body tr[data-bot-id=\"{bot_id or ''}\"]') || document.querySelector('#leaderboard-body tr[data-bot-id]'); if (r) r.click(); }}, 500); }}"
+                    " else if (br) { const z = document.getElementById('zoom-fit-btn'); if (z) z.click(); }"
+                    "}, 1200);"
+                )
+                cf_url = f"https://api.cloudflare.com/client/v4/accounts/{cf_acc}/browser-rendering/screenshot"
+                cf_payload = {
+                    "url": dashboard_url,
+                    "viewport": {"width": 1440, "height": 900, "deviceScaleFactor": 2},
+                    "gotoOptions": {"waitUntil": "networkidle0", "timeout": 30000},
+                    "addScriptTag": [{"content": tab_js}],
+                    "waitForTimeout": 2600,
+                }
+                headers = {"Authorization": f"Bearer {cf_tok}", "Content-Type": "application/json"}
+                try:
+                    async with aiohttp.ClientSession() as session:
+                        async with session.post(cf_url, json=cf_payload, headers=headers, timeout=45) as resp:
+                            if resp.status == 200 and resp.content_type.startswith("image/"):
+                                png = await resp.read()
+                                if await self.telegram.send_photo_bytes(png, caption=x_copy):
+                                    return
+                except Exception:
+                    pass
+
+            # Option B: GitHub Actions Playwright dispatch (Student Pro 3,000 min/mo free)
+            gh_tok = os.getenv("GH_DISPATCH_TOKEN", "").strip()
+            gh_repo = os.getenv("GH_REPO", "unknown7lc/Memecoin-Bot-Hunger-Games").strip()
+            if gh_tok and gh_repo and dashboard_url:
+                try:
+                    gh_url = f"https://api.github.com/repos/{gh_repo}/dispatches"
+                    gh_headers = {
+                        "Authorization": f"Bearer {gh_tok}",
+                        "Accept": "application/vnd.github+json",
+                        "X-GitHub-Api-Version": "2022-11-28",
+                    }
+                    gh_payload = {
+                        "event_type": "x-milestone",
+                        "client_payload": {
+                            "view": view,
+                            "bot_id": str(bot_id) if bot_id else "",
+                            "caption": x_copy[:1000],
+                            "url": dashboard_url,
+                        },
+                    }
+                    async with aiohttp.ClientSession() as session:
+                        async with session.post(gh_url, json=gh_payload, headers=gh_headers, timeout=15) as resp:
+                            if resp.status in (200, 204):
+                                return
+                except Exception:
+                    pass
+
+            # Option C: Fallback text delivery if screenshot triggers aren't configured
             text = html.escape(path.read_text(encoding="utf-8")[:3500])
             await self.telegram.send(f"<b>X Draft Ready ({html.escape(path.name)})</b>\n\n{text}")
         except Exception:
@@ -653,8 +735,8 @@ class ArenaEngine:
             )
             p2 = generate_bracket_reveal_post(seed_map[1]["name"], seed_map[1]["pnl_pct"], seed_map[64]["name"])
             await self.telegram.notify_prelim_finished(top5, seed_map[64], seed_map[100], self.cfg.usd_inr_rate)
-            await self._push_x_post_telegram(p1)
-            await self._push_x_post_telegram(p2)
+            await self._push_x_post_telegram(p1, view="leaderboard")
+            await self._push_x_post_telegram(p2, view="bracket")
             self._round_liquidations = 0
             return next_round
 
@@ -714,7 +796,7 @@ class ArenaEngine:
                             "MEMECOIN",
                             int(winner["preferred_leverage"]),
                         )
-                        await self._push_x_post_telegram(up_path)
+                        await self._push_x_post_telegram(up_path, view="inspector", bot_id=int(winner["id"]))
 
         if biggest_upset_msg:
             self.db.log_kill_event("UPSET", f"🔥 UPSET: {biggest_upset_msg}")
@@ -750,7 +832,7 @@ class ArenaEngine:
             await self.telegram.notify_round_completed(
                 current_round, 1, biggest_upset_msg, self._round_liquidations
             )
-            await self._push_x_post_telegram(champ_path)
+            await self._push_x_post_telegram(champ_path, view="inspector", bot_id=int(champ["id"]))
             self._round_liquidations = 0
             return "CHAMPION"
 
@@ -787,7 +869,18 @@ class ArenaEngine:
 
         if next_round == "F4":
             f4_path = generate_final4_post(winners)
-            await self._push_x_post_telegram(f4_path)
+            await self._push_x_post_telegram(f4_path, view="bracket")
+        else:
+            top_w = max(winners, key=lambda b: float(b.get("pnl_pct", 0.0)))
+            rnd_path = generate_round_post(
+                current_round,
+                len(winners),
+                top_w["name"],
+                float(top_w.get("pnl_pct", 0.0)),
+                self._round_liquidations,
+                biggest_upset_msg,
+            )
+            await self._push_x_post_telegram(rnd_path, view="bracket")
 
         dur_sec = self.cfg.round_durations_min[next_round] * 60
         self.db.upsert_tournament_state(
