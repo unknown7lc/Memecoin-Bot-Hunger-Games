@@ -26,7 +26,7 @@ body {
   color: var(--text);
   font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   min-height: 100vh;
-  overflow-x: hidden;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -184,8 +184,13 @@ body {
   text-overflow: ellipsis;
 }
 
-.hud-val.ok { color: var(--green); }
-.hud-val.danger { color: var(--red); }
+.hud-val.ok {
+  color: var(--green);
+}
+
+.hud-val.danger {
+  color: var(--red);
+}
 
 .api-drawer {
   padding-top: 0.45rem;
@@ -449,9 +454,18 @@ body {
   background: rgba(255, 255, 255, 0.04);
 }
 
-.match-slot.winner { background: var(--green-soft); }
-.match-slot.eliminated { opacity: 0.45; }
-.match-slot.liquidated { background: var(--red-soft); opacity: 0.8; }
+.match-slot.winner {
+  background: var(--green-soft);
+}
+
+.match-slot.eliminated {
+  opacity: 0.45;
+}
+
+.match-slot.liquidated {
+  background: var(--red-soft);
+  opacity: 0.8;
+}
 
 .slot-left {
   display: flex;
@@ -607,8 +621,15 @@ body {
   gap: 0.4rem;
 }
 
-.pos-text { color: var(--green); font-weight: 600; }
-.neg-text { color: var(--red); font-weight: 600; }
+.pos-text {
+  color: var(--green);
+  font-weight: 600;
+}
+
+.neg-text {
+  color: var(--red);
+  font-weight: 600;
+}
 
 .status-badge {
   display: inline-flex;
@@ -621,10 +642,25 @@ body {
   white-space: nowrap;
 }
 
-.status-ALIVE { background: var(--green-soft); color: var(--green); }
-.status-ELIMINATED { background: rgba(148, 163, 184, 0.15); color: var(--muted); }
-.status-LIQUIDATED { background: var(--red-soft); color: var(--red); }
-.status-CHAMPION { background: var(--gold-soft); color: var(--gold); }
+.status-ALIVE {
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.status-ELIMINATED {
+  background: rgba(148, 163, 184, 0.15);
+  color: var(--muted);
+}
+
+.status-LIQUIDATED {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+.status-CHAMPION {
+  background: var(--gold-soft);
+  color: var(--gold);
+}
 
 .new-token-badge {
   display: inline-flex;
@@ -647,7 +683,7 @@ body {
   gap: 1rem;
 }
 
-.split-grid > div {
+.split-grid>div {
   min-width: 0;
 }
 
@@ -743,9 +779,17 @@ body {
   line-height: 1.38;
 }
 
-.kill-item.LIQUIDATION { border-left-color: var(--red); }
-.kill-item.UPSET { border-left-color: var(--gold); }
-.kill-item.CHAMPION { border-left-color: var(--green); }
+.kill-item.LIQUIDATION {
+  border-left-color: var(--red);
+}
+
+.kill-item.UPSET {
+  border-left-color: var(--gold);
+}
+
+.kill-item.CHAMPION {
+  border-left-color: var(--green);
+}
 
 .kill-icon {
   flex-shrink: 0;
@@ -753,9 +797,17 @@ body {
   color: var(--accent);
 }
 
-.kill-item.LIQUIDATION .kill-icon { color: var(--red); }
-.kill-item.UPSET .kill-icon { color: var(--gold); }
-.kill-item.CHAMPION .kill-icon { color: var(--green); }
+.kill-item.LIQUIDATION .kill-icon {
+  color: var(--red);
+}
+
+.kill-item.UPSET .kill-icon {
+  color: var(--gold);
+}
+
+.kill-item.CHAMPION .kill-icon {
+  color: var(--green);
+}
 
 /* === MODAL === */
 .modal {
@@ -896,22 +948,27 @@ body {
   .arena-layout {
     grid-template-columns: minmax(0, 1fr);
   }
+
   .sidebar {
     display: none;
   }
+
   .mobile-only {
     display: inline-flex;
   }
+
   .split-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (max-width: 900px) {
+
   .desktop-only,
   .bracket-scroll {
     display: none;
   }
+
   .mobile-round-pills {
     display: flex;
     gap: 0.4rem;
@@ -921,14 +978,17 @@ body {
     touch-action: pan-x;
     -webkit-overflow-scrolling: touch;
   }
+
   .mobile-round-pills::-webkit-scrollbar {
     display: none;
   }
+
   .mobile-bracket-list {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
     gap: 0.65rem;
   }
+
   .modal-two-col {
     grid-template-columns: 1fr;
   }
@@ -938,32 +998,40 @@ body {
   .topbar {
     padding: 0.7rem 0.85rem;
   }
+
   .view-tabs {
     padding: 0.55rem 0.85rem;
   }
+
   .arena-layout {
     padding: 0.75rem 0.85rem 1.5rem;
   }
+
   .main-stage {
     padding: 0.8rem;
   }
+
   .brand h1 {
     font-size: 0.94rem;
   }
+
   .hud-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.45rem;
   }
+
   .modal {
     padding: 0;
     align-items: end;
   }
+
   .modal-dialog {
     width: 100vw;
     max-height: 92vh;
     border-radius: 16px 16px 0 0;
     padding: 1rem 0.9rem 1.5rem;
   }
+
   .modal-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

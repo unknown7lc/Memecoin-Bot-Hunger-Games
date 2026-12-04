@@ -879,6 +879,8 @@ class ArenaEngine:
             resp.headers["Access-Control-Allow-Origin"] = "*"
             resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
             resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
+            if request.path == "/" or request.path.endswith((".html", ".css", ".js")):
+                resp.headers["Cache-Control"] = "no-cache, must-revalidate"
             return resp
 
         app = web.Application(middlewares=[cors_middleware])
