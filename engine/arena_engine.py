@@ -85,12 +85,14 @@ class ArenaEngine:
         self._running: bool = False
 
     async def initialize(self, reset_db: bool = False) -> None:
-        async with aiohttp.ClientSession() as session:
-            self.cfg.usd_inr_rate = await self.feed.fetch_usd_inr_rate(session)
-            await self.feed.refresh_metadata(session, check_listing_age=True)
-            await self.feed.refresh_candles(session)
-
-        self._sync_market_snapshot()
+        try:
+            async with aiohttp.ClientSession() as session:
+                self.cfg.usd_inr_rate = await self.feed.fetch_usd_inr_rate(session)
+                await self.feed.refresh_metadata(session, check_listing_age=True)
+                await self.feed.refresh_candles(session)
+            self._sync_market_snapshot()
+        except Exception as exc:
+            print(f"[Arena] Startup feed warning (will retry in loop): {exc}")
 
         if not self.bots_path.exists():
             bots, src = await generate_100_bots(self.cfg, use_ai=True)
@@ -1308,33 +1310,38 @@ class ArenaEngine:
             async with aiohttp.ClientSession() as session:
                 while self._running:
                     now = time.time()
-                    if now - last_meta_fetch >= 60.0:
-                        await self.feed.refresh_metadata(session, check_listing_age=False)
-                        last_meta_fetch = now
-                    if now - last_candle_fetch >= self.cfg.candle_refresh_sec:
-                        await self.feed.refresh_candles(session)
-                        last_candle_fetch = now
-
-                    self._sync_market_snapshot()
-                    if self.step_simulation(now):
-                        await self.advance_round(now)
-                    await self.broadcast_ws()
-
-                    if now - self._last_heartbeat_ts >= self.cfg.heartbeat_interval_sec:
-                        self._last_heartbeat_ts = now
-                        snap = self.db.get_state_snapshot()
-                        alive = [b for b in snap["bots"] if b["status"] == "ALIVE"]
-                        leader = alive[0] if alive else snap["bots"][0]
-                        st = snap["tournament"]
-                        if st:
-                            await self.telegram.notify_heartbeat(
-                                st["phase"],
-                                st["current_round"],
-                                len(alive),
-                                leader["name"],
-                                leader["equity_usd"],
-                                st["usd_inr_rate"],
+                    try:
+                        if not self.feed.markets or now - last_meta_fetch >= 60.0:
+                            await self.feed.refresh_metadata(
+                                session, check_listing_age=not self.feed.listing_age_days
                             )
+                            last_meta_fetch = now
+                        if now - last_candle_fetch >= self.cfg.candle_refresh_sec:
+                            await self.feed.refresh_candles(session)
+                            last_candle_fetch = now
+
+                        self._sync_market_snapshot()
+                        if self.step_simulation(now):
+                            await self.advance_round(now)
+                        await self.broadcast_ws()
+
+                        if now - self._last_heartbeat_ts >= self.cfg.heartbeat_interval_sec:
+                            self._last_heartbeat_ts = now
+                            snap = self.db.get_state_snapshot()
+                            alive = [b for b in snap["bots"] if b["status"] == "ALIVE"]
+                            leader = alive[0] if alive else snap["bots"][0]
+                            st = snap["tournament"]
+                            if st:
+                                await self.telegram.notify_heartbeat(
+                                    st["phase"],
+                                    st["current_round"],
+                                    len(alive),
+                                    leader["name"],
+                                    leader["equity_usd"],
+                                    st["usd_inr_rate"],
+                                )
+                    except Exception as exc:
+                        print(f"[Arena] Tick warning (continuing): {exc}")
 
                     await asyncio.sleep(self.cfg.tick_interval_sec)
         finally:

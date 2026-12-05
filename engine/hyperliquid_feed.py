@@ -52,10 +52,22 @@ class HyperliquidFeed:
         return DEFAULT_USD_INR_RATE
 
     async def _post_info(self, session: aiohttp.ClientSession, payload: Dict[str, Any]) -> Any:
-        async with session.post(HYPERLIQUID_INFO_URL, json=payload, timeout=15) as resp:
-            if resp.status != 200:
-                raise RuntimeError(f"Hyperliquid /info HTTP {resp.status}: {await resp.text()}")
-            return await resp.json()
+        last_exc: Optional[Exception] = None
+        for attempt in range(3):
+            try:
+                async with session.post(HYPERLIQUID_INFO_URL, json=payload, timeout=15) as resp:
+                    if resp.status == 200:
+                        return await resp.json()
+                    text = await resp.text()
+                    last_exc = RuntimeError(f"Hyperliquid /info HTTP {resp.status}: {text[:200]}")
+                    if resp.status < 500 and resp.status != 429:
+                        raise last_exc
+            except (aiohttp.ClientError, asyncio.TimeoutError) as exc:
+                last_exc = exc
+            if attempt < 2:
+                await asyncio.sleep(1.5 * (2 ** attempt))
+        assert last_exc is not None
+        raise last_exc
 
     async def refresh_metadata(self, session: aiohttp.ClientSession, check_listing_age: bool = False) -> None:
         data = await self._post_info(session, {"type": "metaAndAssetCtxs"})
