@@ -437,7 +437,7 @@ body {
   flex-direction: column;
   justify-content: space-around;
   flex: 1;
-  min-width: 148px;
+  min-width: 172px;
   gap: 8px;
 }
 
@@ -512,10 +512,14 @@ body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 88px;
+  max-width: 112px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
+}
+
+.mobile-bracket-list .bot-label {
+  max-width: 165px;
 }
 
 .slot-right {

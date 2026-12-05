@@ -248,18 +248,16 @@
       else if (isLoser || status === "ELIMINATED") cls += " eliminated";
 
       const pCls = pnl >= 0 ? "pos-text" : "neg-text";
-      const prob = bot ? Number(bot.champion_prob_pct || 0) : 0;
-      const probTag = prob > 0 && status === "ALIVE" ? `<span class="muted" style="font-size:0.61rem"> · ${prob.toFixed(1)}%</span>` : "";
       const liqIcon = status === "LIQUIDATED" ? `<span class="neg-text" title="Liquidated">${ICONS.skull}</span>` : "";
       return `
-        <div class="${cls}" data-bot-id="${botId}" title="${name} | ${fmtDual(eqUsd, fx)} | Win Odds ${prob.toFixed(1)}%">
+        <div class="${cls}" data-bot-id="${botId}" title="${name} | ${fmtDual(eqUsd, fx)}">
           <span class="slot-left">
             <span class="seed-tag">#${seed}</span>
             <span class="bot-label">${name}${liqIcon}</span>
           </span>
           <span class="slot-right">
             <div class="${pCls}">${pnl >= 0 ? "+" : ""}${pnl.toFixed(1)}%</div>
-            <div class="muted" style="font-size:0.62rem">${fmtInr(eqUsd, fx)}${probTag}</div>
+            <div class="muted" style="font-size:0.62rem">${fmtInr(eqUsd, fx)}</div>
           </span>
         </div>
       `;
@@ -393,19 +391,16 @@
     const html = [];
     rows.forEach((b, i) => {
       if (sortCol === "rank" && sortAsc && i === 64 && rows.length > 64) {
-        html.push(`<tr class="cutoff-row"><td colspan="12"><span class="cutoff-inner">${ICONS.scissors}<span>Top 64 Qualification Cutoff — Seeds #65–#100 Eliminated</span></span></td></tr>`);
+        html.push(`<tr class="cutoff-row"><td colspan="11"><span class="cutoff-inner">${ICONS.scissors}<span>Top 64 Qualification Cutoff — Seeds #65–#100 Eliminated</span></span></td></tr>`);
       }
       const pCls = b.pnl_pct >= 0 ? "pos-text" : "neg-text";
       const cumPct = Number(b.cumulative_pnl_pct ?? b.pnl_pct);
       const cumUsd = Number(b.cumulative_pnl_usd ?? (b.realized_pnl_usd + b.unrealized_pnl_usd));
       const cCls = cumPct >= 0 ? "pos-text" : "neg-text";
-      const odds = Number(b.champion_prob_pct || 0);
-      const oddsCls = odds >= 4.0 ? "odds-pill hot" : "odds-pill";
       html.push(`
         <tr data-bot-id="${b.id}">
           <td class="mono">#${b.rank}</td>
           <td><strong>${b.name}</strong></td>
-          <td><span class="${oddsCls}">${odds.toFixed(1)}%</span></td>
           <td class="muted">${b.archetype}</td>
           <td class="mono">${b.winrate.toFixed(0)}% (${b.wins}W/${b.losses}L)</td>
           <td class="mono">${b.long_trades}L / ${b.short_trades}S</td>
