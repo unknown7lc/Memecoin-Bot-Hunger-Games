@@ -248,16 +248,18 @@
       else if (isLoser || status === "ELIMINATED") cls += " eliminated";
 
       const pCls = pnl >= 0 ? "pos-text" : "neg-text";
+      const prob = bot ? Number(bot.champion_prob_pct || 0) : 0;
+      const probTag = prob > 0 && status === "ALIVE" ? `<span class="muted" style="font-size:0.61rem"> · ${prob.toFixed(1)}%</span>` : "";
       const liqIcon = status === "LIQUIDATED" ? `<span class="neg-text" title="Liquidated">${ICONS.skull}</span>` : "";
       return `
-        <div class="${cls}" data-bot-id="${botId}" title="${name} | ${fmtDual(eqUsd, fx)}">
+        <div class="${cls}" data-bot-id="${botId}" title="${name} | ${fmtDual(eqUsd, fx)} | Win Odds ${prob.toFixed(1)}%">
           <span class="slot-left">
             <span class="seed-tag">#${seed}</span>
             <span class="bot-label">${name}${liqIcon}</span>
           </span>
           <span class="slot-right">
             <div class="${pCls}">${pnl >= 0 ? "+" : ""}${pnl.toFixed(1)}%</div>
-            <div class="muted" style="font-size:0.62rem">${fmtInr(eqUsd, fx)}</div>
+            <div class="muted" style="font-size:0.62rem">${fmtInr(eqUsd, fx)}${probTag}</div>
           </span>
         </div>
       `;
@@ -374,11 +376,13 @@
       let va, vb;
       if (sortCol === "rank") { va = a.rank; vb = b.rank; }
       else if (sortCol === "name") { va = a.name; vb = b.name; }
+      else if (sortCol === "odds") { va = Number(a.champion_prob_pct || 0); vb = Number(b.champion_prob_pct || 0); }
       else if (sortCol === "archetype") { va = a.archetype; vb = b.archetype; }
       else if (sortCol === "winrate") { va = a.winrate; vb = b.winrate; }
       else if (sortCol === "ls") { va = a.long_trades + a.short_trades; vb = b.long_trades + b.short_trades; }
       else if (sortCol === "lev") { va = a.max_leverage_used; vb = b.max_leverage_used; }
       else if (sortCol === "equity") { va = a.equity_usd; vb = b.equity_usd; }
+      else if (sortCol === "cum_pnl") { va = Number(a.cumulative_pnl_pct || 0); vb = Number(b.cumulative_pnl_pct || 0); }
       else { va = a.pnl_pct; vb = b.pnl_pct; }
       if (va < vb) return sortAsc ? -1 : 1;
       if (va > vb) return sortAsc ? 1 : -1;
@@ -389,25 +393,82 @@
     const html = [];
     rows.forEach((b, i) => {
       if (sortCol === "rank" && sortAsc && i === 64 && rows.length > 64) {
-        html.push(`<tr class="cutoff-row"><td colspan="10"><span class="cutoff-inner">${ICONS.scissors}<span>Top 64 Qualification Cutoff — Seeds #65–#100 Eliminated</span></span></td></tr>`);
+        html.push(`<tr class="cutoff-row"><td colspan="12"><span class="cutoff-inner">${ICONS.scissors}<span>Top 64 Qualification Cutoff — Seeds #65–#100 Eliminated</span></span></td></tr>`);
       }
       const pCls = b.pnl_pct >= 0 ? "pos-text" : "neg-text";
+      const cumPct = Number(b.cumulative_pnl_pct ?? b.pnl_pct);
+      const cumUsd = Number(b.cumulative_pnl_usd ?? (b.realized_pnl_usd + b.unrealized_pnl_usd));
+      const cCls = cumPct >= 0 ? "pos-text" : "neg-text";
+      const odds = Number(b.champion_prob_pct || 0);
+      const oddsCls = odds >= 4.0 ? "odds-pill hot" : "odds-pill";
       html.push(`
         <tr data-bot-id="${b.id}">
           <td class="mono">#${b.rank}</td>
           <td><strong>${b.name}</strong></td>
-          <td class="muted hide-sm">${b.archetype}</td>
-          <td class="mono hide-md">${b.winrate.toFixed(0)}% (${b.wins}W/${b.losses}L)</td>
-          <td class="mono hide-md">${b.long_trades}L / ${b.short_trades}S</td>
-          <td class="mono hide-md">${b.max_leverage_used || b.preferred_leverage}x</td>
+          <td><span class="${oddsCls}">${odds.toFixed(1)}%</span></td>
+          <td class="muted">${b.archetype}</td>
+          <td class="mono">${b.winrate.toFixed(0)}% (${b.wins}W/${b.losses}L)</td>
+          <td class="mono">${b.long_trades}L / ${b.short_trades}S</td>
+          <td class="mono">${b.max_leverage_used || b.preferred_leverage}x</td>
           <td class="mono">${fmtDual(b.equity_usd, fx)}</td>
           <td class="mono ${pCls}">${b.pnl_pct >= 0 ? "+" : ""}${b.pnl_pct.toFixed(2)}%</td>
-          <td class="hide-sm">${buildSparkline(b.equity_history)}</td>
+          <td class="mono ${cCls}">${cumPct >= 0 ? "+" : ""}${cumPct.toFixed(2)}% (${cumUsd >= 0 ? "+" : ""}$${cumUsd.toFixed(2)})</td>
+          <td>${buildSparkline(b.equity_history)}</td>
           <td>${statusBadgeHtml(b.status)}</td>
         </tr>
       `);
     });
     patchHtmlPreserveScroll(body, html.join(""), ".table-wrap");
+  }
+
+  function renderRounds(state) {
+    const t = state.tournament;
+    const fx = t ? t.usd_inr_rate : 93.02;
+    const rounds = state.round_history || [];
+    const container = $("round-history-grid");
+    if (!rounds.length) {
+      patchHtmlPreserveScroll(
+        container,
+        `<div class="muted" style="padding:1rem 0">Completed rounds and their Top 3 podiums will appear here as each round finishes.</div>`
+      );
+      return;
+    }
+
+    const html = rounds.map((rh) => {
+      const podium = (rh.top3 || []).map((b, idx) => {
+        const pCls = b.pnl_pct >= 0 ? "pos-text" : "neg-text";
+        return `
+          <div class="podium-row" data-bot-id="${b.bot_id}">
+            <div>
+              <span class="podium-rank r${idx + 1}">#${idx + 1}</span>
+              <strong>${b.name}</strong>
+              ${b.seed ? `<span class="seed-tag"> (Seed #${b.seed})</span>` : ""}
+              <div class="muted" style="font-size:0.7rem;margin-left:28px">${b.archetype} · ${b.wins}W/${b.losses}L</div>
+            </div>
+            <div style="text-align:right" class="mono">
+              <div class="${pCls}">${b.pnl_pct >= 0 ? "+" : ""}${b.pnl_pct.toFixed(2)}%</div>
+              <div class="muted" style="font-size:0.68rem">${fmtDual(b.ending_usd, fx)}</div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const ended = new Date(rh.ended_at * 1000).toLocaleString();
+      return `
+        <div class="round-card">
+          <div class="round-card-head">
+            <span class="round-badge">${rh.round_code}</span>
+            <span class="muted" style="font-size:0.72rem">${ended}</span>
+          </div>
+          <div class="muted">
+            ${rh.participants_count} competed &rarr; <strong>${rh.survivors_count}</strong> advanced &middot; ${rh.liquidations_count} liquidated &middot; ${rh.upsets_count} upsets
+          </div>
+          ${rh.biggest_upset ? `<div class="muted" style="color:var(--gold);font-size:0.76rem">Biggest upset: ${rh.biggest_upset}</div>` : ""}
+          <div class="podium-list">${podium}</div>
+        </div>
+      `;
+    }).join("");
+    patchHtmlPreserveScroll(container, html);
   }
 
   function renderPositionsAndTrades(state) {
@@ -503,6 +564,7 @@
     }
     renderBracket(state);
     renderLeaderboard(state);
+    renderRounds(state);
     renderPositionsAndTrades(state);
     renderFeeds(state);
   }
@@ -524,6 +586,7 @@
           ...found,
           open_positions: (latestState.positions || []).filter((p) => p.bot_id === botId),
           trade_history: (latestState.recent_trades || []).filter((t) => t.bot_id === botId),
+          round_stats: (latestState.bot_round_stats || []).filter((r) => r.bot_id === botId),
         };
       }
     }
@@ -532,6 +595,9 @@
     const startUsd = latestState?.tournament?.initial_capital_usd || 21.50;
     const realPnl = Number(detail.realized_pnl_usd || 0);
     const unrlPnl = Number(detail.unrealized_pnl_usd || 0);
+    const cumUsd = Number(detail.cumulative_pnl_usd ?? (realPnl + unrlPnl));
+    const cumPct = Number(detail.cumulative_pnl_pct ?? detail.pnl_pct);
+    const odds = Number(detail.champion_prob_pct || 0);
 
     $("modal-bot-name").textContent = `${detail.seed ? `#${detail.seed} ` : ""}${detail.name}`;
     const statusEl = $("modal-bot-status");
@@ -543,10 +609,21 @@
     $("modal-pnl").textContent = `${detail.pnl_pct >= 0 ? "+" : ""}${detail.pnl_pct.toFixed(2)}%`;
     $("modal-pnl").className = `value ${detail.pnl_pct >= 0 ? "pos-text" : "neg-text"}`;
     $("modal-pnl-sub").textContent = `Realized ${realPnl >= 0 ? "+" : ""}$${realPnl.toFixed(2)} | Open ${unrlPnl >= 0 ? "+" : ""}$${unrlPnl.toFixed(2)}`;
-    $("modal-wl").textContent = `${detail.wins}W / ${detail.losses}L`;
-    $("modal-ls").textContent = `${detail.long_trades}L / ${detail.short_trades}S`;
+    $("modal-cum-pnl").textContent = `${cumPct >= 0 ? "+" : ""}${cumPct.toFixed(2)}%`;
+    $("modal-cum-pnl").className = `value ${cumPct >= 0 ? "pos-text" : "neg-text"}`;
+    $("modal-cum-sub").textContent = `${cumUsd >= 0 ? "+" : ""}${fmtDual(cumUsd, fx)}`;
+    $("modal-odds").textContent = `${odds.toFixed(1)}%`;
+    $("modal-wl").textContent = `${detail.wins}W/${detail.losses}L · ${detail.long_trades}L/${detail.short_trades}S`;
     $("modal-sparkline").innerHTML = buildEquityChart(detail.equity_history, startUsd, 780, 92);
     $("modal-json").textContent = JSON.stringify(detail.config, null, 2);
+
+    const rStats = detail.round_stats || [];
+    $("modal-rounds").innerHTML = rStats.length
+      ? `<table class="arena-table compact" style="min-width:520px"><thead><tr><th>Round</th><th>Start</th><th>End</th><th>Round PnL</th><th>W / L</th><th>Outcome</th></tr></thead><tbody>${rStats.map((r) => {
+          const rCls = r.pnl_pct >= 0 ? "pos-text" : "neg-text";
+          return `<tr><td class="mono"><strong>${r.round_code}</strong></td><td class="mono">${fmtInr(r.starting_usd, fx)}</td><td class="mono">${fmtDual(r.ending_usd, fx)}</td><td class="mono ${rCls}">${r.pnl_pct >= 0 ? "+" : ""}${r.pnl_pct.toFixed(2)}% (${r.pnl_usd >= 0 ? "+" : ""}$${r.pnl_usd.toFixed(2)})</td><td class="mono">${r.wins}W/${r.losses}L</td><td class="mono">${r.outcome}</td></tr>`;
+        }).join("")}</tbody></table>`
+      : `<div class="muted">No round history recorded yet.</div>`;
 
     const ops = detail.open_positions || [];
     $("modal-positions").innerHTML = ops.length

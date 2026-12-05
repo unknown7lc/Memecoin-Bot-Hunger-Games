@@ -12,8 +12,10 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 
-DB_PATH = BASE_DIR / "tournament.db"
+_DATA_DIR = os.getenv("RAILWAY_VOLUME_MOUNT_PATH") or os.getenv("DATA_DIR")
+DB_PATH = (Path(_DATA_DIR) / "tournament.db") if _DATA_DIR else (BASE_DIR / "tournament.db")
 BOTS_JSON_PATH = BASE_DIR / "engine" / "bots.json"
+RESTORE_SNAPSHOT_PATH = BASE_DIR / "engine" / "restore_snapshot.json"
 X_POSTS_DIR = BASE_DIR / "x_posts"
 WEB_GUI_DIR = BASE_DIR / "web_gui"
 

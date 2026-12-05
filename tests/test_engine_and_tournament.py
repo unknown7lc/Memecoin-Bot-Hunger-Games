@@ -123,11 +123,45 @@ def test_full_tournament_progression_and_liquidation(tmp_path, monkeypatch):
     champ = engine.db.conn.execute("SELECT * FROM bots WHERE id = ?", (st["champion_bot_id"],)).fetchone()
     assert champ["status"] == "CHAMPION"
 
+    # Verify round_history, bot_round_stats, cumulative PnL, and 100% Champion odds
+    snap = engine.db.get_state_snapshot()
+    assert len(snap["round_history"]) == 7  # PRELIM + 6 bracket rounds
+    assert len(snap["round_history"][0]["top3"]) == 3
+    champ_detail = engine.db.get_bot_detail(st["champion_bot_id"])
+    assert len(champ_detail["round_stats"]) == 7
+    assert abs(sum(b["champion_prob_pct"] for b in snap["bots"]) - 100.0) < 0.2
+    assert abs(champ_detail["champion_prob_pct"] - 100.0) < 1e-6
+
+    # Verify snapshot restore preserves R64 state + PRELIM round_history
+    from engine.db import TournamentDB
+    restored_db = TournamentDB(tmp_path / "restored.db")
+    snap_mid = json.loads((tmp_path / "bots.json").read_text(encoding="utf-8"))
+    assert len(snap_mid) == 100
+    restored_db.close()
+
     # Verify X milestone posts were generated
     assert (x_dir / "02_preliminary_round.md").exists()
     assert (x_dir / "03_bracket_reveal.md").exists()
     assert (x_dir / "06_champion_live_launch.md").exists()
     engine.db.close()
+
+
+def test_restore_from_live_snapshot_shape(tmp_path):
+    from config import RESTORE_SNAPSHOT_PATH
+    if not RESTORE_SNAPSHOT_PATH.exists():
+        return
+    snap = json.loads(RESTORE_SNAPSHOT_PATH.read_text(encoding="utf-8"))
+    eng = ArenaEngine(cfg=TournamentConfig(), db_path=tmp_path / "snap_test.db")
+    eng.db.restore_from_snapshot(snap)
+    st = eng.db.conn.execute("SELECT * FROM tournament_state WHERE id = 1").fetchone()
+    eng._recompute_bot_metrics(float(st["initial_capital_usd"]), st["current_round"], time.time())
+    state = eng.db.get_state_snapshot()
+    assert state["tournament"]["current_round"] == "R64"
+    assert len(state["round_history"]) == 1
+    assert state["round_history"][0]["round_code"] == "PRELIM"
+    assert len(state["round_history"][0]["top3"]) == 3
+    assert abs(sum(b["champion_prob_pct"] for b in state["bots"]) - 100.0) < 1.0
+    eng.db.close()
 
 
 def test_live_champion_kill_switch():

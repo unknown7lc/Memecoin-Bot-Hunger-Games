@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=7" />
 </head>
 <body>
   <header class="topbar">
@@ -98,6 +98,12 @@
         </svg>
         <span>Leaderboard</span>
       </button>
+      <button class="tab-btn" data-tab="rounds">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/>
+        </svg>
+        <span>Round History</span>
+      </button>
       <button class="tab-btn" data-tab="trades">
         <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
@@ -174,19 +180,32 @@
               <tr>
                 <th data-sort="rank">Rank</th>
                 <th data-sort="name">Bot</th>
-                <th class="hide-sm" data-sort="archetype">Archetype</th>
-                <th class="hide-md" data-sort="winrate">W / L</th>
-                <th class="hide-md" data-sort="ls">L / S</th>
-                <th class="hide-md" data-sort="lev">Lev</th>
-                <th data-sort="equity">Balance</th>
-                <th data-sort="pnl">PnL %</th>
-                <th class="hide-sm">Curve</th>
+                <th data-sort="odds">Champ %</th>
+                <th data-sort="archetype">Archetype</th>
+                <th data-sort="winrate">W / L</th>
+                <th data-sort="ls">L / S</th>
+                <th data-sort="lev">Lev</th>
+                <th data-sort="equity">Round Bal</th>
+                <th data-sort="pnl">Round PnL</th>
+                <th data-sort="cum_pnl">Total PnL</th>
+                <th>Curve</th>
                 <th>Status</th>
               </tr>
             </thead>
             <tbody id="leaderboard-body"></tbody>
           </table>
         </div>
+      </div>
+
+      <!-- ROUND HISTORY VIEW -->
+      <div id="tab-rounds" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Round-by-Round History &amp; Top 3 Podiums</h2>
+            <p class="muted">Saved results from every completed round without losing bot stats after balance resets.</p>
+          </div>
+        </div>
+        <div id="round-history-grid" class="round-history-grid"></div>
       </div>
 
       <!-- LIVE POSITIONS & TRADES VIEW -->
@@ -309,22 +328,29 @@
 
       <div class="modal-metrics">
         <div class="metric-box">
-          <span class="label">Equity (Start <span id="modal-start-eq">--</span>)</span>
+          <span class="label">Round Equity (Start <span id="modal-start-eq">--</span>)</span>
           <span id="modal-equity" class="value">--</span>
         </div>
         <div class="metric-box">
-          <span class="label">PnL Breakdown</span>
+          <span class="label">Current Round PnL</span>
           <span id="modal-pnl" class="value">--</span>
           <span id="modal-pnl-sub" class="muted" style="font-size:0.7rem">--</span>
         </div>
         <div class="metric-box">
-          <span class="label">Closed W / L</span>
-          <span id="modal-wl" class="value">--</span>
+          <span class="label">Total Cumulative PnL</span>
+          <span id="modal-cum-pnl" class="value">--</span>
+          <span id="modal-cum-sub" class="muted" style="font-size:0.7rem">--</span>
         </div>
         <div class="metric-box">
-          <span class="label">Entries (L / S)</span>
-          <span id="modal-ls" class="value">--</span>
+          <span class="label">Champion Win Odds</span>
+          <span id="modal-odds" class="value odds-value">--</span>
+          <span id="modal-wl" class="muted" style="font-size:0.7rem">--</span>
         </div>
+      </div>
+
+      <div class="modal-section">
+        <h4>Round-by-Round Performance</h4>
+        <div id="modal-rounds" class="modal-table-box"></div>
       </div>
 
       <div class="modal-section">
@@ -350,6 +376,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>

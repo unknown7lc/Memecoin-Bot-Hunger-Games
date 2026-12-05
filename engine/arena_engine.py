@@ -6,6 +6,7 @@ import argparse
 import asyncio
 import html
 import json
+import math
 import os
 import sys
 import time
@@ -25,6 +26,7 @@ from config import (  # noqa: E402
     MIN_ORDER_NOTIONAL_USD,
     NEW_TOKEN_SIZE_MULTIPLIER,
     NEW_TOKEN_TRAIL_MULTIPLIER,
+    RESTORE_SNAPSHOT_PATH,
     TAKER_FEE_RATE,
     WEB_GUI_DIR,
     X_POSTS_DIR,
@@ -98,6 +100,15 @@ class ArenaEngine:
             bots = json.loads(self.bots_path.read_text(encoding="utf-8"))
 
         existing_state = self.db.conn.execute("SELECT * FROM tournament_state WHERE id = 1").fetchone()
+        if not reset_db and not existing_state and RESTORE_SNAPSHOT_PATH.exists():
+            snap = json.loads(RESTORE_SNAPSHOT_PATH.read_text(encoding="utf-8"))
+            self.db.restore_from_snapshot(snap)
+            st = self.db.conn.execute("SELECT * FROM tournament_state WHERE id = 1").fetchone()
+            if st:
+                self._recompute_bot_metrics(float(st["initial_capital_usd"]), st["current_round"], time.time())
+            print(f"[Arena] Restored live state from {RESTORE_SNAPSHOT_PATH} (round={st['current_round'] if st else '?'})")
+            return
+
         if reset_db or not existing_state:
             now = time.time()
             dur_sec = self.cfg.round_durations_min["PRELIM"] * 60
@@ -115,6 +126,7 @@ class ArenaEngine:
                 "ROUND_START",
                 f"100 bots entered the Preliminary Arena with ₹{self.cfg.initial_capital_inr:,.0f} (${self.cfg.initial_capital_usd:.2f} USDC) each!",
             )
+            self._recompute_bot_metrics(self.cfg.initial_capital_usd, "PRELIM", now)
             p = generate_kickoff_post(len(bots))
             await self._push_x_post_telegram(p, view="all")
 
@@ -613,8 +625,28 @@ class ArenaEngine:
             self._last_trade_ts[bot_id] = now
             break
 
-    def _recompute_bot_metrics(self, initial_usd: float, current_round: str) -> None:
-        bots = self.db.conn.execute("SELECT id, realized_pnl_usd, status, equity_history_json FROM bots").fetchall()
+    def _recompute_bot_metrics(self, initial_usd: float, current_round: str, now: Optional[float] = None) -> None:
+        now = now or time.time()
+        bots = self.db.conn.execute(
+            "SELECT id, seed, realized_pnl_usd, prior_rounds_pnl_usd, status, equity_history_json FROM bots"
+        ).fetchall()
+        active_ids = set(self._active_bot_ids_for_round(current_round))
+
+        round_trade_counts: Dict[int, Tuple[int, int, int]] = {}
+        for tr in self.db.conn.execute(
+            "SELECT bot_id, action, pnl_usd FROM trades WHERE round_code = ?", (current_round,)
+        ):
+            bid = int(tr["bot_id"])
+            opens, w, l = round_trade_counts.get(bid, (0, 0, 0))
+            if tr["action"] == "OPEN":
+                opens += 1
+            else:
+                if float(tr["pnl_usd"]) > 0:
+                    w += 1
+                else:
+                    l += 1
+            round_trade_counts[bid] = (opens, w, l)
+
         with self.db.conn:
             for b in bots:
                 upnl_row = self.db.conn.execute(
@@ -622,8 +654,11 @@ class ArenaEngine:
                     (b["id"],),
                 ).fetchone()
                 upnl = float(upnl_row["u"])
-                equity = max(0.0, initial_usd + float(b["realized_pnl_usd"]) + upnl)
+                real_pnl = float(b["realized_pnl_usd"])
+                equity = max(0.0, initial_usd + real_pnl + upnl)
                 pnl_pct = ((equity - initial_usd) / initial_usd) * 100.0 if initial_usd > 0 else 0.0
+                cum_usd = float(b["prior_rounds_pnl_usd"]) + real_pnl + upnl
+                cum_pct = (cum_usd / initial_usd) * 100.0 if initial_usd > 0 else 0.0
 
                 hist = json.loads(b["equity_history_json"])
                 if not hist or abs(hist[-1] - equity) >= 0.01:
@@ -637,13 +672,51 @@ class ArenaEngine:
                         unrealized_pnl_usd = ?,
                         equity_usd = ?,
                         pnl_pct = ?,
+                        cumulative_pnl_usd = ?,
+                        cumulative_pnl_pct = ?,
                         equity_history_json = ?
                     WHERE id = ?
                     """,
-                    (upnl, equity, pnl_pct, json.dumps(hist), b["id"]),
+                    (upnl, equity, pnl_pct, cum_usd, cum_pct, json.dumps(hist), b["id"]),
                 )
 
-            if current_round != "PRELIM":
+                if b["id"] in active_ids and current_round != "CHAMPION":
+                    opens, rw, rl = round_trade_counts.get(b["id"], (0, 0, 0))
+                    outcome = "LIQUIDATED" if b["status"] == "LIQUIDATED" else "ACTIVE"
+                    self.db.conn.execute(
+                        """
+                        INSERT INTO bot_round_stats (
+                            bot_id, round_code, seed, starting_usd, ending_usd,
+                            pnl_usd, pnl_pct, trades_count, wins, losses, outcome, updated_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(bot_id, round_code) DO UPDATE SET
+                            seed = COALESCE(excluded.seed, bot_round_stats.seed),
+                            ending_usd = excluded.ending_usd,
+                            pnl_usd = excluded.pnl_usd,
+                            pnl_pct = excluded.pnl_pct,
+                            trades_count = excluded.trades_count,
+                            wins = excluded.wins,
+                            losses = excluded.losses,
+                            outcome = excluded.outcome,
+                            updated_at = excluded.updated_at
+                        """,
+                        (
+                            b["id"],
+                            current_round,
+                            b["seed"],
+                            initial_usd,
+                            equity,
+                            real_pnl + upnl,
+                            pnl_pct,
+                            opens,
+                            rw,
+                            rl,
+                            outcome,
+                            now,
+                        ),
+                    )
+
+            if current_round not in ("PRELIM", "CHAMPION"):
                 matchups = self.db.conn.execute(
                     "SELECT * FROM matchups WHERE round_code = ? AND status = 'ACTIVE'",
                     (current_round,),
@@ -661,6 +734,240 @@ class ArenaEngine:
                             """,
                             (ba["pnl_pct"], bb["pnl_pct"], ba["equity_usd"], bb["equity_usd"], m["id"]),
                         )
+
+        self._recompute_champion_odds(now)
+
+    def _recompute_champion_odds(self, now: Optional[float] = None) -> None:
+        """Compute live bracket-tree Champion probability (%) summing to 100% across active bots."""
+        now = now or time.time()
+        st = self.db.conn.execute("SELECT * FROM tournament_state WHERE id = 1").fetchone()
+        if not st:
+            return
+        phase = st["phase"]
+        current_round = st["current_round"]
+        bots = {r["id"]: dict(r) for r in self.db.conn.execute("SELECT * FROM bots").fetchall()}
+        probs: Dict[int, float] = {bid: 0.0 for bid in bots}
+
+        if phase == "COMPLETED" and st["champion_bot_id"]:
+            probs[int(st["champion_bot_id"])] = 100.0
+        elif current_round == "PRELIM":
+            alive = [b for b in bots.values() if b["status"] == "ALIVE"]
+            if alive:
+                scores = {}
+                for b in alive:
+                    tot = b["wins"] + b["losses"]
+                    wr = (b["wins"] / tot) if tot > 0 else 0.5
+                    scores[b["id"]] = float(b["pnl_pct"]) * 0.12 + (wr - 0.5) * 1.5
+                max_s = max(scores.values())
+                exps = {bid: math.exp(max(-20.0, min(20.0, s - max_s))) for bid, s in scores.items()}
+                denom = sum(exps.values()) or 1.0
+                for bid, val in exps.items():
+                    probs[bid] = (val / denom) * 100.0
+        else:
+            # Exact binary bracket-tree propagation from R64 leaves up to FINALE
+            r64 = self.db.conn.execute(
+                "SELECT * FROM matchups WHERE round_code = 'R64' ORDER BY match_index ASC"
+            ).fetchall()
+            if r64:
+                start_t = float(st["round_started_at"])
+                end_t = float(st["round_ends_at"])
+                dur = max(1.0, end_t - start_t)
+                progress = max(0.0, min(1.0, (now - start_t) / dur))
+                active_temp = max(6.0, 26.0 * (1.0 - 0.72 * progress))
+
+                def strength(bid: int) -> float:
+                    b = bots[bid]
+                    tot = b["wins"] + b["losses"]
+                    wr = (b["wins"] / tot) if tot > 0 else 0.5
+                    seed = float(b["seed"] or 32)
+                    return (
+                        float(b["pnl_pct"])
+                        + 0.25 * float(b["cumulative_pnl_pct"])
+                        + (wr - 0.5) * 12.0
+                        + ((65.0 - seed) / 64.0) * 8.0
+                    )
+
+                def win_prob(a: int, b: int, temp: float) -> float:
+                    ba, bb = bots[a], bots[b]
+                    a_dead = ba["status"] in ("ELIMINATED", "LIQUIDATED")
+                    b_dead = bb["status"] in ("ELIMINATED", "LIQUIDATED")
+                    if a_dead and not b_dead:
+                        return 0.0
+                    if b_dead and not a_dead:
+                        return 1.0
+                    if a_dead and b_dead:
+                        return 0.5
+                    diff = max(-400.0, min(400.0, (strength(a) - strength(b)) / temp))
+                    return 1.0 / (1.0 + math.exp(-diff))
+
+                # Build round trees sequentially from R64 -> FINALE
+                bracket_rounds = ["R64", "R32", "S16", "E8", "F4", "FINALE"]
+                cur_idx = bracket_rounds.index(current_round) if current_round in bracket_rounds else 0
+                completed_by_round: Dict[str, Dict[int, int]] = {}
+                for rc in bracket_rounds[:cur_idx]:
+                    completed_by_round[rc] = {
+                        int(m["match_index"]): int(m["winner_id"])
+                        for m in self.db.conn.execute(
+                            "SELECT match_index, winner_id FROM matchups WHERE round_code = ? AND winner_id IS NOT NULL",
+                            (rc,),
+                        )
+                    }
+
+                # Each leaf starts with {bot_id: 1.0}
+                nodes: List[Dict[int, float]] = []
+                for m in r64:
+                    ba_id, bb_id = int(m["bot_a_id"]), int(m["bot_b_id"])
+                    if "R64" in completed_by_round and int(m["match_index"]) in completed_by_round["R64"]:
+                        w_id = completed_by_round["R64"][int(m["match_index"])]
+                        nodes.append({w_id: 1.0})
+                    else:
+                        temp = active_temp if current_round == "R64" else 22.0
+                        pa = win_prob(ba_id, bb_id, temp)
+                        nodes.append({ba_id: pa, bb_id: 1.0 - pa})
+
+                for r_idx in range(1, len(bracket_rounds)):
+                    rc = bracket_rounds[r_idx]
+                    next_nodes: List[Dict[int, float]] = []
+                    for m_i in range(0, len(nodes), 2):
+                        left = nodes[m_i]
+                        right = nodes[m_i + 1] if m_i + 1 < len(nodes) else {}
+                        match_idx = m_i // 2
+                        if rc in completed_by_round and match_idx in completed_by_round[rc]:
+                            w_id = completed_by_round[rc][match_idx]
+                            next_nodes.append({w_id: 1.0})
+                            continue
+                        temp = active_temp if current_round == rc else 22.0
+                        merged: Dict[int, float] = {}
+                        for a_id, pa_reach in left.items():
+                            if pa_reach <= 0:
+                                continue
+                            for b_id, pb_reach in right.items():
+                                if pb_reach <= 0:
+                                    continue
+                                p_ab = win_prob(a_id, b_id, temp)
+                                merged[a_id] = merged.get(a_id, 0.0) + pa_reach * pb_reach * p_ab
+                                merged[b_id] = merged.get(b_id, 0.0) + pa_reach * pb_reach * (1.0 - p_ab)
+                        next_nodes.append(merged)
+                    nodes = next_nodes
+
+                if nodes:
+                    total_p = sum(nodes[0].values()) or 1.0
+                    for bid, val in nodes[0].items():
+                        probs[bid] = (val / total_p) * 100.0
+
+        with self.db.conn:
+            for bid, prob in probs.items():
+                self.db.conn.execute(
+                    "UPDATE bots SET champion_prob_pct = ? WHERE id = ?",
+                    (round(prob, 2), bid),
+                )
+
+    def _record_round_completion(
+        self,
+        round_code: str,
+        phase: str,
+        participants: List[Dict[str, Any]],
+        winner_ids: Set[int],
+        liquidations_count: int,
+        upsets_count: int,
+        biggest_upset: Optional[str],
+        initial_usd: float,
+        now: float,
+    ) -> None:
+        trade_counts: Dict[int, Tuple[int, int, int]] = {}
+        for tr in self.db.conn.execute(
+            "SELECT bot_id, action, pnl_usd FROM trades WHERE round_code = ?", (round_code,)
+        ):
+            bid = int(tr["bot_id"])
+            opens, w, l = trade_counts.get(bid, (0, 0, 0))
+            if tr["action"] == "OPEN":
+                opens += 1
+            elif float(tr["pnl_usd"]) > 0:
+                w += 1
+            else:
+                l += 1
+            trade_counts[bid] = (opens, w, l)
+
+        ranked = sorted(
+            participants,
+            key=lambda b: (float(b["pnl_pct"]), int(b["wins"]), -int(b["id"])),
+            reverse=True,
+        )
+        top3 = []
+        for b in ranked[:3]:
+            opens, rw, rl = trade_counts.get(int(b["id"]), (0, 0, 0))
+            end_usd = float(b["equity_usd"])
+            top3.append(
+                {
+                    "bot_id": int(b["id"]),
+                    "name": b["name"],
+                    "seed": b.get("seed"),
+                    "archetype": b["archetype"],
+                    "pnl_usd": round(end_usd - initial_usd, 2),
+                    "pnl_pct": round(float(b["pnl_pct"]), 2),
+                    "ending_usd": round(end_usd, 2),
+                    "wins": rw,
+                    "losses": rl,
+                }
+            )
+
+        with self.db.conn:
+            for b in participants:
+                bid = int(b["id"])
+                opens, rw, rl = trade_counts.get(bid, (0, 0, 0))
+                end_usd = float(b["equity_usd"])
+                pnl_usd = end_usd - initial_usd
+                if round_code == "FINALE" and bid in winner_ids:
+                    outcome = "CHAMPION"
+                elif bid in winner_ids:
+                    outcome = "ADVANCED"
+                elif b["status"] == "LIQUIDATED":
+                    outcome = "LIQUIDATED"
+                else:
+                    outcome = "ELIMINATED"
+
+                self.db.conn.execute(
+                    """
+                    INSERT OR REPLACE INTO bot_round_stats (
+                        bot_id, round_code, seed, starting_usd, ending_usd,
+                        pnl_usd, pnl_pct, trades_count, wins, losses, outcome, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        bid,
+                        round_code,
+                        b.get("seed"),
+                        initial_usd,
+                        end_usd,
+                        pnl_usd,
+                        float(b["pnl_pct"]),
+                        opens,
+                        rw,
+                        rl,
+                        outcome,
+                        now,
+                    ),
+                )
+
+            self.db.conn.execute(
+                """
+                INSERT OR REPLACE INTO round_history (
+                    round_code, phase, participants_count, survivors_count,
+                    liquidations_count, upsets_count, biggest_upset, top3_json, ended_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    round_code,
+                    phase,
+                    len(participants),
+                    len(winner_ids),
+                    liquidations_count,
+                    upsets_count,
+                    biggest_upset,
+                    json.dumps(top3),
+                    now,
+                ),
+            )
 
     def _force_close_all_positions(self, round_code: str, now: float) -> None:
         positions = self.db.conn.execute("SELECT * FROM positions").fetchall()
@@ -687,11 +994,21 @@ class ArenaEngine:
                 ORDER BY pnl_pct DESC, wins DESC, losses ASC, id ASC
                 """
             ).fetchall()
+            ranked_dicts = []
+            for idx, r in enumerate(ranked, start=1):
+                d = dict(r)
+                d["seed"] = idx
+                ranked_dicts.append(d)
+
+            prelim_liqs = sum(1 for d in ranked_dicts if d["status"] == "LIQUIDATED")
+            winner_ids = {d["id"] for d in ranked_dicts[:64]}
+
             seed_map: Dict[int, Any] = {}
             with self.db.conn:
-                for idx, bot in enumerate(ranked, start=1):
+                for idx, bot in enumerate(ranked_dicts, start=1):
                     new_status = "ALIVE" if idx <= 64 else "ELIMINATED"
                     reset_eq = initial_usd if idx <= 64 else float(bot["equity_usd"])
+                    prior_pnl = float(bot["prior_rounds_pnl_usd"]) + float(bot["realized_pnl_usd"])
                     self.db.conn.execute(
                         """
                         UPDATE bots SET
@@ -701,6 +1018,7 @@ class ArenaEngine:
                             realized_pnl_usd = ?,
                             unrealized_pnl_usd = 0.0,
                             pnl_pct = ?,
+                            prior_rounds_pnl_usd = ?,
                             equity_history_json = ?
                         WHERE id = ?
                         """,
@@ -710,12 +1028,12 @@ class ArenaEngine:
                             reset_eq,
                             0.0 if idx <= 64 else bot["realized_pnl_usd"],
                             0.0 if idx <= 64 else bot["pnl_pct"],
+                            prior_pnl if idx <= 64 else float(bot["prior_rounds_pnl_usd"]),
                             json.dumps([round(reset_eq, 4)]) if idx <= 64 else bot["equity_history_json"],
                             bot["id"],
                         ),
                     )
-                    seed_map[idx] = dict(bot)
-                    seed_map[idx]["seed"] = idx
+                    seed_map[idx] = bot
 
                 # Create 32 R64 matchups in standard tournament order
                 order = build_standard_bracket_order(64)
@@ -734,6 +1052,10 @@ class ArenaEngine:
                         (m_idx, ba["id"], bb["id"], sa, sb, initial_usd, initial_usd, now),
                     )
 
+            self._record_round_completion(
+                "PRELIM", "PRELIM", ranked_dicts, winner_ids, prelim_liqs, 0, None, initial_usd, now
+            )
+
             next_round = "R64"
             dur_sec = self.cfg.round_durations_min[next_round] * 60
             self.db.upsert_tournament_state(
@@ -745,6 +1067,7 @@ class ArenaEngine:
                 initial_capital_inr=self.cfg.initial_capital_inr,
                 initial_capital_usd=initial_usd,
             )
+            self._recompute_bot_metrics(initial_usd, next_round, now)
             self.db.log_kill_event(
                 "ROUND_END",
                 f"Preliminary complete! #1 {seed_map[1]['name']} ({seed_map[1]['pnl_pct']:+.2f}%) leads 64 survivors. 36 bots eliminated.",
@@ -767,16 +1090,20 @@ class ArenaEngine:
         ).fetchall()
 
         winners: List[Dict[str, Any]] = []
+        participants: List[Dict[str, Any]] = []
         biggest_upset_msg: Optional[str] = None
         biggest_upset_gap = 0
+        upsets_count = 0
 
         with self.db.conn:
             for m in matchups:
                 ba = dict(self.db.conn.execute("SELECT * FROM bots WHERE id = ?", (m["bot_a_id"],)).fetchone())
                 bb = dict(self.db.conn.execute("SELECT * FROM bots WHERE id = ?", (m["bot_b_id"],)).fetchone())
+                participants.extend([ba, bb])
 
                 winner, loser = self._resolve_matchup(ba, bb)
                 is_upset = 1 if int(winner["seed"]) > int(loser["seed"]) else 0
+                upsets_count += is_upset
 
                 self.db.conn.execute(
                     """
@@ -818,6 +1145,18 @@ class ArenaEngine:
                         )
                         await self._push_x_post_telegram(up_path, view="all", bot_id=int(winner["id"]))
 
+        self._record_round_completion(
+            current_round,
+            "BRACKET",
+            participants,
+            {int(w["id"]) for w in winners},
+            self._round_liquidations,
+            upsets_count,
+            biggest_upset_msg,
+            initial_usd,
+            now,
+        )
+
         if biggest_upset_msg:
             self.db.log_kill_event("UPSET", f"🔥 UPSET: {biggest_upset_msg}")
 
@@ -837,6 +1176,7 @@ class ArenaEngine:
                 initial_capital_usd=initial_usd,
                 champion_bot_id=champ["id"],
             )
+            self._recompute_bot_metrics(initial_usd, "CHAMPION", now)
             self.db.log_kill_event(
                 "CHAMPION",
                 f"👑 {champ['name']} (Seed #{champ['seed']}) is the SOLE SURVIVOR & HUNGER GAMES CHAMPION!",
@@ -857,9 +1197,10 @@ class ArenaEngine:
             return "CHAMPION"
 
         next_round = ROUND_SEQUENCE[idx_in_seq + 1]
-        # Reset surviving bots to ₹2,000 for fair next round
+        # Reset surviving bots to ₹2,000 for fair next round while preserving prior_rounds_pnl_usd
         with self.db.conn:
             for w in winners:
+                prior_pnl = float(w["prior_rounds_pnl_usd"]) + float(w["realized_pnl_usd"])
                 self.db.conn.execute(
                     """
                     UPDATE bots SET
@@ -868,11 +1209,12 @@ class ArenaEngine:
                         realized_pnl_usd = 0.0,
                         unrealized_pnl_usd = 0.0,
                         pnl_pct = 0.0,
+                        prior_rounds_pnl_usd = ?,
                         liquidated_at = NULL,
                         equity_history_json = ?
                     WHERE id = ?
                     """,
-                    (initial_usd, json.dumps([round(initial_usd, 4)]), w["id"]),
+                    (initial_usd, prior_pnl, json.dumps([round(initial_usd, 4)]), w["id"]),
                 )
             for m_idx in range(len(winners) // 2):
                 wa = winners[2 * m_idx]
@@ -912,6 +1254,7 @@ class ArenaEngine:
             initial_capital_inr=self.cfg.initial_capital_inr,
             initial_capital_usd=initial_usd,
         )
+        self._recompute_bot_metrics(initial_usd, next_round, now)
         self.db.log_kill_event(
             "ROUND_END",
             f"⚔️ {current_round} finished! {len(winners)} survivors reset to ₹{self.cfg.initial_capital_inr:,.0f} for {next_round}.",
