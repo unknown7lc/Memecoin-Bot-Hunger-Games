@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=8" />
+  <link rel="stylesheet" href="styles.css?v=9" />
 </head>
 <body>
   <header class="topbar">
@@ -128,19 +128,39 @@
             <h2 id="bracket-title">64-Bot Single-Elimination Bracket</h2>
             <p class="muted" id="bracket-subtitle">Standard seeding (#1 vs #64). Survivors reset to ₹2,000 (~$21.50 USDC) each round.</p>
           </div>
-          <div class="bracket-controls">
-            <button id="zoom-fit-btn" class="btn-sm desktop-only">Compact View</button>
+          <div class="bracket-controls desktop-only">
+            <div id="desktop-scope-pills" class="scope-pills">
+              <button class="scope-pill active" data-scope="ACTIVE">Live Stage</button>
+              <button class="scope-pill" data-scope="Q1" title="Top-Left (#1 Seed Region)">Q1</button>
+              <button class="scope-pill" data-scope="Q2" title="Bottom-Left (#4 Seed Region)">Q2</button>
+              <button class="scope-pill" data-scope="Q3" title="Top-Right (#2 Seed Region)">Q3</button>
+              <button class="scope-pill" data-scope="Q4" title="Bottom-Right (#3 Seed Region)">Q4</button>
+              <button class="scope-pill" data-scope="ALL">Full 64</button>
+            </div>
+            <div id="pan-controls" class="pan-controls hidden">
+              <button id="pan-left-btn" class="btn-sm" title="Pan bracket left">&larr;</button>
+              <button id="pan-right-btn" class="btn-sm" title="Pan bracket right">&rarr;</button>
+              <button id="zoom-fit-btn" class="btn-sm">Compact View</button>
+            </div>
           </div>
         </div>
 
+        <div class="bracket-legend">
+          <span class="legend-chip legend-upset"><span class="legend-swatch"></span>Yellow outline = Upset (lower seed won)</span>
+          <span class="legend-chip legend-win"><span class="legend-swatch"></span>Winner</span>
+          <span class="legend-chip legend-liq"><span class="legend-swatch"></span>Liquidated</span>
+          <span class="legend-chip muted desktop-only">Drag bracket to pan &middot; Wheel scrolls page</span>
+        </div>
+
         <div id="mobile-round-pills" class="mobile-round-pills">
-          <button class="round-pill active" data-round="R64">R64</button>
+          <button class="round-pill" data-round="R64">R64</button>
           <button class="round-pill" data-round="R32">R32</button>
           <button class="round-pill" data-round="S16">Sweet 16</button>
-          <button class="round-pill" data-round="E8">Elite 8</button>
+          <button class="round-pill active" data-round="E8">Elite 8</button>
           <button class="round-pill" data-round="F4">Final 4</button>
           <button class="round-pill" data-round="FINALE">Finale</button>
         </div>
+        <div id="mobile-filter-pills" class="mobile-filter-pills"></div>
         <div id="mobile-bracket-list" class="mobile-bracket-list"></div>
 
         <div id="bracket-scroll" class="bracket-scroll">
@@ -375,6 +395,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>

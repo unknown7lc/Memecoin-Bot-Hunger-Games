@@ -156,10 +156,13 @@ def test_restore_from_live_snapshot_shape(tmp_path):
     st = eng.db.conn.execute("SELECT * FROM tournament_state WHERE id = 1").fetchone()
     eng._recompute_bot_metrics(float(st["initial_capital_usd"]), st["current_round"], time.time())
     state = eng.db.get_state_snapshot()
-    assert state["tournament"]["current_round"] == "R64"
-    assert len(state["round_history"]) == 1
-    assert state["round_history"][0]["round_code"] == "PRELIM"
-    assert len(state["round_history"][0]["top3"]) == 3
+    assert state["tournament"]["current_round"] == snap["tournament"]["current_round"]
+    expected_hist = len(snap.get("round_history") or []) or (1 if snap["tournament"]["current_round"] != "PRELIM" else 0)
+    assert len(state["round_history"]) == expected_hist
+    if state["round_history"]:
+        assert state["round_history"][0]["round_code"] == "PRELIM"
+        assert len(state["round_history"][0]["top3"]) == 3
+    assert len(state["matchups"]) == len(snap.get("matchups", []))
     assert abs(sum(b["champion_prob_pct"] for b in state["bots"]) - 100.0) < 1.0
     eng.db.close()
 

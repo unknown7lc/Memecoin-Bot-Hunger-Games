@@ -12,7 +12,10 @@
   let isUserScrolling = false;
   let sortCol = "rank";
   let sortAsc = true;
-  let mobileRound = "R64";
+  let mobileRound = null;
+  let mobileFilter = "ALL";
+  let desktopScope = "ACTIVE";
+  let dragMoved = false;
   let ws = null;
   let pollTimer = null;
 
@@ -202,10 +205,29 @@
       if (byRound[m.round_code]) byRound[m.round_code].push(m);
     }
 
+    const roundNames = {
+      PRELIM: "Projected 64-Bot Bracket (Live Seeding)",
+      R64: "64-Bot Single-Elimination Bracket",
+      R32: "Round of 32 → Grand Finale",
+      S16: "Sweet 16 → Grand Finale",
+      E8: "Elite 8 → Grand Finale",
+      F4: "Final 4 → Grand Finale",
+      FINALE: "Grand Finale",
+      CHAMPION: "Tournament Complete",
+    };
+
+    if (mobileRound === null) {
+      if (roundsOrder.includes(t.current_round)) mobileRound = t.current_round;
+      else if (t.phase === "COMPLETED" || t.current_round === "CHAMPION") mobileRound = "FINALE";
+      else mobileRound = "R64";
+      document.querySelectorAll(".round-pill").forEach((p) => {
+        p.classList.toggle("active", p.dataset.round === mobileRound);
+      });
+    }
     let isProjected = false;
     if (t.current_round === "PRELIM" && byRound.R64.length === 0) {
       isProjected = true;
-      $("bracket-title").textContent = "Projected 64-Bot Bracket (Live Seeding)";
+      $("bracket-title").textContent = roundNames.PRELIM;
       const sorted = [...state.bots].sort((a, b) => b.pnl_pct - a.pnl_pct || a.id - b.id);
       const order = buildStandardOrder64();
       for (let i = 0; i < 32; i++) {
@@ -229,8 +251,11 @@
           });
         }
       }
+    } else if (desktopScope.startsWith("Q")) {
+      const qLabels = { Q1: "Q1 (#1 Seed Region)", Q2: "Q2 (#4 Seed Region)", Q3: "Q3 (#2 Seed Region)", Q4: "Q4 (#3 Seed Region)" };
+      $("bracket-title").textContent = `Region View · ${qLabels[desktopScope] || desktopScope}`;
     } else {
-      $("bracket-title").textContent = "64-Bot Single-Elimination Bracket";
+      $("bracket-title").textContent = desktopScope === "ALL" ? roundNames.R64 : (roundNames[t.current_round] || roundNames.R64);
     }
 
     function slotHtml(botId, seed, pnl, eqUsd, match) {
@@ -265,7 +290,8 @@
 
     function cardHtml(m) {
       const upsetCls = m.is_upset ? " upset" : "";
-      return `<div class="match-card${upsetCls}">
+      const cardTitle = m.is_upset ? ' title="Upset: lower seed eliminated higher seed"' : "";
+      return `<div class="match-card${upsetCls}"${cardTitle}>
         ${slotHtml(m.bot_a_id, m.bot_a_seed, m.bot_a_pnl_pct, m.bot_a_equity_usd, m)}
         ${slotHtml(m.bot_b_id, m.bot_b_seed, m.bot_b_pnl_pct, m.bot_b_equity_usd, m)}
       </div>`;
@@ -275,12 +301,10 @@
       return `<div class="bracket-col"><div class="bracket-col-title">${title}</div>${matches.map(cardHtml).join("")}</div>`;
     }
 
-    function sliceHalf(roundCode, totalCount, isRight) {
+    function getSlice(roundCode, totalCount, start, count) {
       const arr = byRound[roundCode] || [];
-      const half = totalCount / 2;
       const out = [];
-      const start = isRight ? half : 0;
-      for (let i = start; i < start + half; i++) {
+      for (let i = start; i < start + count; i++) {
         out.push(
           arr[i] || {
             bot_a_id: null,
@@ -296,6 +320,11 @@
         );
       }
       return out;
+    }
+
+    function sliceHalf(roundCode, totalCount, isRight) {
+      const half = totalCount / 2;
+      return getSlice(roundCode, totalCount, isRight ? half : 0, half);
     }
 
     const fin = (byRound.FINALE && byRound.FINALE[0]) || {
@@ -323,28 +352,94 @@
       </div>
     `;
 
-    patchHtmlPreserveScroll(
-      container,
-      [
-        colHtml("R64 (L)", sliceHalf("R64", 32, false)),
-        colHtml("R32 (L)", sliceHalf("R32", 16, false)),
-        colHtml("Sweet 16 (L)", sliceHalf("S16", 8, false)),
-        colHtml("Elite 8 (L)", sliceHalf("E8", 4, false)),
-        colHtml("Final 4 (L)", sliceHalf("F4", 2, false)),
-        centerHtml,
-        colHtml("Final 4 (R)", sliceHalf("F4", 2, true)),
-        colHtml("Elite 8 (R)", sliceHalf("E8", 4, true)),
-        colHtml("Sweet 16 (R)", sliceHalf("S16", 8, true)),
-        colHtml("R32 (R)", sliceHalf("R32", 16, true)),
-        colHtml("R64 (R)", sliceHalf("R64", 32, true)),
-      ].join(""),
-      ".bracket-scroll"
-    );
+    const colsMeta = [
+      { code: "R64", label: "R64", total: 32 },
+      { code: "R32", label: "R32", total: 16 },
+      { code: "S16", label: "Sweet 16", total: 8 },
+      { code: "E8", label: "Elite 8", total: 4 },
+      { code: "F4", label: "Final 4", total: 2 },
+    ];
 
-    const activeRoundMatches = byRound[mobileRound] || [];
-    const mobileHtml = activeRoundMatches.length
-      ? activeRoundMatches.map(cardHtml).join("")
-      : `<div class="muted" style="padding:1rem 0">Matchups for ${mobileRound} will unlock when the prior round finishes.</div>`;
+    let desktopCols = [];
+    let isFocusedTree = false;
+    if (desktopScope.startsWith("Q")) {
+      const qIdx = { Q1: 0, Q2: 1, Q3: 2, Q4: 3 }[desktopScope] || 0;
+      isFocusedTree = true;
+      desktopCols = [
+        colHtml("Round of 64", getSlice("R64", 32, qIdx * 8, 8)),
+        colHtml("Round of 32", getSlice("R32", 16, qIdx * 4, 4)),
+        colHtml("Sweet 16", getSlice("S16", 8, qIdx * 2, 2)),
+        colHtml("Elite 8", getSlice("E8", 4, qIdx, 1)),
+      ];
+    } else {
+      let startIdx = 0;
+      if (desktopScope === "ACTIVE") {
+        const curIdx = roundsOrder.indexOf(t.current_round);
+        if (curIdx >= 2) startIdx = Math.min(3, curIdx - 1);
+        else if (t.phase === "COMPLETED" || t.current_round === "CHAMPION") startIdx = 3;
+      }
+      const vis = colsMeta.slice(startIdx);
+      isFocusedTree = vis.length <= 3;
+      desktopCols = [
+        ...vis.map((c) => colHtml(`${c.label} (L)`, sliceHalf(c.code, c.total, false))),
+        centerHtml,
+        ...[...vis].reverse().map((c) => colHtml(`${c.label} (R)`, sliceHalf(c.code, c.total, true))),
+      ];
+    }
+
+    container.classList.toggle("focused", isFocusedTree);
+    const panControls = $("pan-controls");
+    if (panControls) panControls.classList.toggle("hidden", isFocusedTree);
+
+    patchHtmlPreserveScroll(container, desktopCols.join(""), ".bracket-scroll");
+
+    const allRoundMatches = byRound[mobileRound] || [];
+    const upsetCount = allRoundMatches.filter((m) => m.is_upset).length;
+    const hasQuarters = ["R64", "R32", "S16"].includes(mobileRound) && allRoundMatches.length > 0;
+    const filterContainer = $("mobile-filter-pills");
+    if (filterContainer) {
+      if (!allRoundMatches.length) {
+        filterContainer.innerHTML = "";
+      } else {
+        const chips = [
+          { id: "ALL", label: `All (${allRoundMatches.length})` },
+          ...(upsetCount > 0 ? [{ id: "UPSETS", label: `Upsets (${upsetCount})` }] : []),
+          ...(hasQuarters
+            ? [
+                { id: "Q1", label: "Q1 (#1)" },
+                { id: "Q2", label: "Q2 (#4)" },
+                { id: "Q3", label: "Q3 (#2)" },
+                { id: "Q4", label: "Q4 (#3)" },
+              ]
+            : []),
+        ];
+        if (!chips.some((c) => c.id === mobileFilter)) mobileFilter = "ALL";
+        filterContainer.innerHTML = chips
+          .map(
+            (c) =>
+              `<button class="filter-pill${mobileFilter === c.id ? " active" : ""}" data-filter="${c.id}">${c.label}</button>`
+          )
+          .join("");
+      }
+    }
+
+    let visibleMobile = allRoundMatches;
+    if (mobileFilter === "UPSETS") {
+      visibleMobile = allRoundMatches.filter((m) => m.is_upset);
+    } else if (mobileFilter.startsWith("Q") && hasQuarters) {
+      const qIdx = { Q1: 0, Q2: 1, Q3: 2, Q4: 3 }[mobileFilter] || 0;
+      const totalM = { R64: 32, R32: 16, S16: 8 }[mobileRound] || allRoundMatches.length;
+      const qSize = Math.max(1, totalM / 4);
+      visibleMobile = allRoundMatches.slice(qIdx * qSize, (qIdx + 1) * qSize);
+    }
+
+    const mobileHtml = visibleMobile.length
+      ? visibleMobile.map(cardHtml).join("")
+      : `<div class="muted" style="padding:1rem 0">${
+          allRoundMatches.length
+            ? "No matches match this filter."
+            : `Matchups for ${mobileRound} will unlock when the prior round finishes.`
+        }</div>`;
     patchHtmlPreserveScroll(mobileList, mobileHtml);
   }
 
@@ -696,9 +791,65 @@
       document.querySelectorAll(".round-pill").forEach((p) => p.classList.remove("active"));
       pill.classList.add("active");
       mobileRound = pill.dataset.round;
+      mobileFilter = "ALL";
       if (latestState) renderBracket(latestState);
     });
   });
+
+  $("mobile-filter-pills")?.addEventListener("click", (ev) => {
+    const pill = ev.target.closest(".filter-pill");
+    if (!pill) return;
+    mobileFilter = pill.dataset.filter || "ALL";
+    if (latestState) renderBracket(latestState);
+  });
+
+  document.querySelectorAll(".scope-pill").forEach((pill) => {
+    pill.addEventListener("click", () => {
+      document.querySelectorAll(".scope-pill").forEach((p) => p.classList.remove("active"));
+      pill.classList.add("active");
+      desktopScope = pill.dataset.scope || "ACTIVE";
+      if (latestState) renderBracket(latestState);
+    });
+  });
+
+  $("pan-left-btn")?.addEventListener("click", () => {
+    $("bracket-scroll")?.scrollBy({ left: -340, behavior: "smooth" });
+  });
+
+  $("pan-right-btn")?.addEventListener("click", () => {
+    $("bracket-scroll")?.scrollBy({ left: 340, behavior: "smooth" });
+  });
+
+  // Grab-and-drag horizontal pan inside desktop bracket without blocking vertical page wheel scroll
+  const bracketScroller = $("bracket-scroll");
+  if (bracketScroller) {
+    let isDown = false;
+    let startX = 0;
+    let startLeft = 0;
+    bracketScroller.addEventListener("mousedown", (e) => {
+      if (e.button !== 0 || e.target.closest("button, a, input, select")) return;
+      isDown = true;
+      dragMoved = false;
+      startX = e.pageX;
+      startLeft = bracketScroller.scrollLeft;
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!isDown) return;
+      const dx = e.pageX - startX;
+      if (Math.abs(dx) > 5) {
+        dragMoved = true;
+        bracketScroller.classList.add("dragging");
+        bracketScroller.scrollLeft = startLeft - dx;
+      }
+    });
+    const endDrag = () => {
+      if (!isDown) return;
+      isDown = false;
+      bracketScroller.classList.remove("dragging");
+      if (dragMoved) setTimeout(() => { dragMoved = false; }, 50);
+    };
+    window.addEventListener("mouseup", endDrag);
+  }
 
   document.querySelectorAll("th[data-sort]").forEach((th) => {
     th.addEventListener("click", () => {
@@ -738,6 +889,7 @@
 
   // Single delegated click handler for all bot rows/cards across views
   document.addEventListener("click", (ev) => {
+    if (dragMoved) return;
     const target = ev.target.closest("[data-bot-id]");
     if (target) openBotModal(Number(target.dataset.botId));
   });

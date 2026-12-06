@@ -231,11 +231,14 @@ class TournamentDB:
                 )
 
     def restore_from_snapshot(self, snap: Dict[str, Any]) -> None:
-        """Restore live tournament state & reconstruct PRELIM round history from a snapshot."""
+        """Restore live tournament state, round history, and per-bot round stats from a snapshot."""
         t = snap["tournament"]
         init_usd = float(t["initial_capital_usd"])
         now = time.time()
         bots_detail = snap.get("bots_detail") or snap.get("bots") or []
+        snap_round_history = snap.get("round_history") or []
+        snap_bot_round_stats = snap.get("bot_round_stats") or []
+        has_native_history = bool(snap_round_history or snap_bot_round_stats)
 
         with self.conn:
             for tbl in (
@@ -284,20 +287,24 @@ class TournamentDB:
                     1 for tr in prelim_trades if tr.get("action") != "OPEN" and float(tr.get("pnl_usd", 0.0)) <= 0
                 )
 
-                # For seeds #65-#100 eliminated in PRELIM, their stored equity/realized_pnl IS PRELIM's final result
-                is_prelim_only = b.get("status") == "ELIMINATED" and (b.get("seed") or 999) > 64
-                if is_prelim_only:
-                    prelim_pnl = float(b.get("realized_pnl_usd", prelim_pnl))
-                    prior_pnl = 0.0
-                    cum_usd = float(b["equity_usd"]) - init_usd
-                elif t["current_round"] != "PRELIM":
-                    prior_pnl = prelim_pnl
-                    cum_usd = prior_pnl + float(b.get("realized_pnl_usd", 0.0)) + float(b.get("unrealized_pnl_usd", 0.0))
+                if "prior_rounds_pnl_usd" in b:
+                    prior_pnl = float(b["prior_rounds_pnl_usd"])
+                    cum_usd = float(b.get("cumulative_pnl_usd", prior_pnl + float(b.get("realized_pnl_usd", 0.0)) + float(b.get("unrealized_pnl_usd", 0.0))))
                 else:
-                    prior_pnl = 0.0
-                    cum_usd = float(b["equity_usd"]) - init_usd
+                    # Legacy pre-v2 fallback: reconstruct prior PnL from PRELIM trades
+                    is_prelim_only = b.get("status") == "ELIMINATED" and (b.get("seed") or 999) > 64
+                    if is_prelim_only:
+                        prelim_pnl = float(b.get("realized_pnl_usd", prelim_pnl))
+                        prior_pnl = 0.0
+                        cum_usd = float(b["equity_usd"]) - init_usd
+                    elif t["current_round"] != "PRELIM":
+                        prior_pnl = prelim_pnl
+                        cum_usd = prior_pnl + float(b.get("realized_pnl_usd", 0.0)) + float(b.get("unrealized_pnl_usd", 0.0))
+                    else:
+                        prior_pnl = 0.0
+                        cum_usd = float(b["equity_usd"]) - init_usd
 
-                cum_pct = (cum_usd / init_usd) * 100.0 if init_usd > 0 else 0.0
+                cum_pct = float(b["cumulative_pnl_pct"]) if "cumulative_pnl_pct" in b else ((cum_usd / init_usd) * 100.0 if init_usd > 0 else 0.0)
 
                 self.conn.execute(
                     """
@@ -308,7 +315,7 @@ class TournamentDB:
                         prior_rounds_pnl_usd, cumulative_pnl_usd, cumulative_pnl_pct, champion_prob_pct,
                         wins, losses, long_trades, short_trades, max_leverage_used,
                         liquidated_at, equity_history_json
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.0, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         b["id"],
@@ -328,6 +335,7 @@ class TournamentDB:
                         prior_pnl,
                         cum_usd,
                         cum_pct,
+                        float(b.get("champion_prob_pct", 0.0)),
                         int(b.get("wins", 0)),
                         int(b.get("losses", 0)),
                         int(b.get("long_trades", 0)),
@@ -338,7 +346,7 @@ class TournamentDB:
                     ),
                 )
 
-                if t["current_round"] != "PRELIM":
+                if not has_native_history and t["current_round"] != "PRELIM":
                     prelim_end = max(0.0, init_usd + prelim_pnl)
                     prelim_pct = ((prelim_end - init_usd) / init_usd) * 100.0 if init_usd > 0 else 0.0
                     prelim_outcome = "ADVANCED" if (b.get("seed") or 999) <= 64 else "ELIMINATED"
@@ -410,7 +418,56 @@ class TournamentDB:
                         ),
                     )
 
-            if t["current_round"] != "PRELIM" and prelim_rows:
+            for rh in snap_round_history:
+                self.conn.execute(
+                    """
+                    INSERT OR REPLACE INTO round_history (
+                        round_code, phase, participants_count, survivors_count,
+                        liquidations_count, upsets_count, biggest_upset, top3_json, ended_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        rh["round_code"],
+                        rh["phase"],
+                        int(rh["participants_count"]),
+                        int(rh["survivors_count"]),
+                        int(rh.get("liquidations_count", 0)),
+                        int(rh.get("upsets_count", 0)),
+                        rh.get("biggest_upset"),
+                        json.dumps(rh.get("top3", [])),
+                        float(rh["ended_at"]),
+                    ),
+                )
+
+            all_round_stats = list(snap_bot_round_stats)
+            if not all_round_stats:
+                for b in bots_detail:
+                    all_round_stats.extend(b.get("round_stats", []))
+            for rs in all_round_stats:
+                self.conn.execute(
+                    """
+                    INSERT OR REPLACE INTO bot_round_stats (
+                        bot_id, round_code, seed, starting_usd, ending_usd,
+                        pnl_usd, pnl_pct, trades_count, wins, losses, outcome, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        int(rs["bot_id"]),
+                        rs["round_code"],
+                        rs.get("seed"),
+                        float(rs["starting_usd"]),
+                        float(rs["ending_usd"]),
+                        float(rs["pnl_usd"]),
+                        float(rs["pnl_pct"]),
+                        int(rs.get("trades_count", 0)),
+                        int(rs.get("wins", 0)),
+                        int(rs.get("losses", 0)),
+                        rs["outcome"],
+                        float(rs["updated_at"]),
+                    ),
+                )
+
+            if not has_native_history and t["current_round"] != "PRELIM" and prelim_rows:
                 prelim_rows.sort(key=lambda r: (r["seed"] or 999))
                 prelim_liqs = sum(
                     1
