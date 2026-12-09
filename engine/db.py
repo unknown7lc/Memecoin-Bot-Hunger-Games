@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from config import DB_PATH
+from config import BOTS_JSON_PATH, DB_PATH
 
 
 class TournamentDB:
@@ -179,6 +179,101 @@ class TournamentDB:
                 change_15m_pct REAL NOT NULL DEFAULT 0.0,
                 updated_at REAL NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS paper_accounts (
+                variant TEXT PRIMARY KEY,
+                label TEXT NOT NULL,
+                subtitle TEXT NOT NULL,
+                bot_id INTEGER NOT NULL,
+                bot_name TEXT NOT NULL,
+                initial_capital_usd REAL NOT NULL,
+                usd_inr_rate REAL NOT NULL,
+                equity_usd REAL NOT NULL,
+                realized_pnl_usd REAL NOT NULL DEFAULT 0.0,
+                unrealized_pnl_usd REAL NOT NULL DEFAULT 0.0,
+                peak_equity_usd REAL NOT NULL,
+                max_drawdown_pct REAL NOT NULL DEFAULT 0.0,
+                daily_start_equity_usd REAL NOT NULL,
+                daily_date TEXT NOT NULL,
+                cooldown_until REAL NOT NULL DEFAULT 0.0,
+                wins INTEGER NOT NULL DEFAULT 0,
+                losses INTEGER NOT NULL DEFAULT 0,
+                long_trades INTEGER NOT NULL DEFAULT 0,
+                short_trades INTEGER NOT NULL DEFAULT 0,
+                total_fees_usd REAL NOT NULL DEFAULT 0.0,
+                total_slippage_usd REAL NOT NULL DEFAULT 0.0,
+                total_volume_usd REAL NOT NULL DEFAULT 0.0,
+                signals_evaluated INTEGER NOT NULL DEFAULT 0,
+                guard_blocks INTEGER NOT NULL DEFAULT 0,
+                status TEXT NOT NULL DEFAULT 'ACTIVE',
+                created_at REAL NOT NULL,
+                updated_at REAL NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS paper_positions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                variant TEXT NOT NULL,
+                coin TEXT NOT NULL,
+                side TEXT NOT NULL,
+                entry_price REAL NOT NULL,
+                mark_price REAL NOT NULL,
+                qty REAL NOT NULL,
+                margin_usd REAL NOT NULL,
+                notional_usd REAL NOT NULL,
+                leverage INTEGER NOT NULL,
+                liquidation_price REAL NOT NULL,
+                stop_loss_price REAL NOT NULL,
+                take_profit_price REAL NOT NULL,
+                trailing_stop_pct REAL NOT NULL,
+                peak_price REAL NOT NULL,
+                unrealized_pnl_usd REAL NOT NULL DEFAULT 0.0,
+                entry_fee_usd REAL NOT NULL DEFAULT 0.0,
+                entry_slippage_usd REAL NOT NULL DEFAULT 0.0,
+                is_new_token INTEGER NOT NULL DEFAULT 0,
+                opened_at REAL NOT NULL,
+                UNIQUE(variant, coin)
+            );
+
+            CREATE TABLE IF NOT EXISTS paper_trades (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                variant TEXT NOT NULL,
+                coin TEXT NOT NULL,
+                side TEXT NOT NULL,
+                action TEXT NOT NULL,
+                entry_price REAL NOT NULL,
+                exit_price REAL,
+                qty REAL NOT NULL,
+                margin_usd REAL NOT NULL,
+                notional_usd REAL NOT NULL,
+                leverage INTEGER NOT NULL,
+                fee_usd REAL NOT NULL,
+                entry_fee_usd REAL NOT NULL DEFAULT 0.0,
+                slippage_bps REAL NOT NULL DEFAULT 0.0,
+                slippage_usd REAL NOT NULL DEFAULT 0.0,
+                pnl_usd REAL NOT NULL DEFAULT 0.0,
+                hold_seconds REAL NOT NULL DEFAULT 0.0,
+                is_new_token INTEGER NOT NULL DEFAULT 0,
+                reason TEXT NOT NULL,
+                timestamp REAL NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS paper_equity_history (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                variant TEXT NOT NULL,
+                equity_usd REAL NOT NULL,
+                unrealized_pnl_usd REAL NOT NULL DEFAULT 0.0,
+                drawdown_pct REAL NOT NULL DEFAULT 0.0,
+                timestamp REAL NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS paper_events (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                variant TEXT NOT NULL,
+                event_type TEXT NOT NULL,
+                coin TEXT,
+                message TEXT NOT NULL,
+                timestamp REAL NOT NULL
+            );
             """
         )
         # Safe additive migrations for older DB files
@@ -191,6 +286,9 @@ class TournamentDB:
         ):
             if col not in existing_cols:
                 self.conn.execute(f"ALTER TABLE bots ADD COLUMN {col} {ddl}")
+        paper_trade_cols = {r["name"] for r in self.conn.execute("PRAGMA table_info(paper_trades)")}
+        if "entry_fee_usd" not in paper_trade_cols:
+            self.conn.execute("ALTER TABLE paper_trades ADD COLUMN entry_fee_usd REAL NOT NULL DEFAULT 0.0")
         self.conn.commit()
 
     def close(self) -> None:
@@ -236,6 +334,13 @@ class TournamentDB:
         init_usd = float(t["initial_capital_usd"])
         now = time.time()
         bots_detail = snap.get("bots_detail") or snap.get("bots") or []
+        bots_fallback: Dict[int, Dict[str, Any]] = {}
+        if BOTS_JSON_PATH.exists():
+            try:
+                for fb in json.loads(BOTS_JSON_PATH.read_text(encoding="utf-8")):
+                    bots_fallback[int(fb["id"])] = fb
+            except Exception:
+                pass
         snap_round_history = snap.get("round_history") or []
         snap_bot_round_stats = snap.get("bot_round_stats") or []
         has_native_history = bool(snap_round_history or snap_bot_round_stats)
@@ -325,7 +430,7 @@ class TournamentDB:
                         b["direction_bias"],
                         int(b["preferred_leverage"]),
                         int(b.get("avoid_new_tokens", 0)),
-                        json.dumps(b["config"]),
+                        json.dumps(b.get("config") or bots_fallback.get(int(b["id"]), {})),
                         b.get("seed"),
                         b["status"],
                         float(b["equity_usd"]),

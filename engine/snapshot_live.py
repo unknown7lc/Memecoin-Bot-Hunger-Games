@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any, Dict, List
@@ -19,7 +20,9 @@ SNAPSHOT_PATH = ROOT_DIR / "engine" / "restore_snapshot.json"
 
 async def fetch_full_snapshot(base_url: str) -> Dict[str, Any]:
     base = base_url.rstrip("/")
-    async with aiohttp.ClientSession() as session:
+    token = os.getenv("ADMIN_API_TOKEN", "").strip()
+    headers = {"X-Admin-Token": token} if token else {}
+    async with aiohttp.ClientSession(headers=headers) as session:
         async with session.get(f"{base}/api/state", timeout=20) as resp:
             resp.raise_for_status()
             state = await resp.json()

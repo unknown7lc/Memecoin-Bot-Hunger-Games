@@ -32,10 +32,17 @@ from config import (  # noqa: E402
     X_POSTS_DIR,
     TournamentConfig,
 )
+from engine.champion_live import load_champion_config  # noqa: E402
 from engine.db import TournamentDB  # noqa: E402
 from engine.generate_bots import generate_100_bots, save_bots  # noqa: E402
 from engine.hyperliquid_feed import HyperliquidFeed  # noqa: E402
 from engine.indicators import evaluate_strategy_signal  # noqa: E402
+from engine.paper_trader import PaperTrader  # noqa: E402
+from engine.public_sanitizer import (  # noqa: E402
+    sanitize_bot,
+    sanitize_paper_snapshot,
+    sanitize_public_state,
+)
 from engine.telegram_notifier import TelegramNotifier  # noqa: E402
 from engine.x_content_generator import (  # noqa: E402
     generate_bracket_reveal_post,
@@ -78,11 +85,17 @@ class ArenaEngine:
         self.feed = HyperliquidFeed(self.cfg.memecoins)
         self.telegram = TelegramNotifier()
         self.ws_clients: Set[web.WebSocketResponse] = set()
+        self.paper_trader: Optional[PaperTrader] = None
         self._last_trade_ts: Dict[int, float] = {}
-        self._last_heartbeat_ts: float = time.time()
         self._upset_posted: bool = False
         self._round_liquidations: int = 0
         self._running: bool = False
+
+    def _init_paper_trader(self) -> None:
+        champ_cfg = load_champion_config(db_path=self.db.db_path, bots_path=self.bots_path)
+        self.paper_trader = PaperTrader(self.db, self.feed, champ_cfg, self.cfg)
+        self.paper_trader.ensure_initialized()
+        self.feed.add_mids_callback(self.paper_trader.on_mids_tick)
 
     async def initialize(self, reset_db: bool = False) -> None:
         try:
@@ -109,6 +122,7 @@ class ArenaEngine:
             if st:
                 self._recompute_bot_metrics(float(st["initial_capital_usd"]), st["current_round"], time.time())
             print(f"[Arena] Restored live state from {RESTORE_SNAPSHOT_PATH} (round={st['current_round'] if st else '?'})")
+            self._init_paper_trader()
             return
 
         if reset_db or not existing_state:
@@ -131,6 +145,8 @@ class ArenaEngine:
             self._recompute_bot_metrics(self.cfg.initial_capital_usd, "PRELIM", now)
             p = generate_kickoff_post(len(bots))
             await self._push_x_post_telegram(p, view="all")
+
+        self._init_paper_trader()
 
     @staticmethod
     def _extract_x_copy(path: Path) -> str:
@@ -1288,10 +1304,16 @@ class ArenaEngine:
             return (ba, bb) if a_pnl > b_pnl else (bb, ba)
         return (ba, bb) if int(ba["seed"]) < int(bb["seed"]) else (bb, ba)
 
+    def get_snapshot_payload(self, include_secrets: bool = False) -> Dict[str, Any]:
+        snap = self.db.get_state_snapshot()
+        if self.paper_trader is not None:
+            snap["paper"] = self.paper_trader.get_snapshot()
+        return snap if include_secrets else sanitize_public_state(snap)
+
     async def broadcast_ws(self) -> None:
         if not self.ws_clients:
             return
-        payload = json.dumps(self.db.get_state_snapshot())
+        payload = json.dumps(self.get_snapshot_payload(include_secrets=False))
         dead: List[web.WebSocketResponse] = []
         for ws in list(self.ws_clients):
             try:
@@ -1303,6 +1325,8 @@ class ArenaEngine:
 
     async def run_loop(self) -> None:
         self._running = True
+        if self.paper_trader is None:
+            self._init_paper_trader()
         await self.feed.start_ws()
         last_candle_fetch = 0.0
         last_meta_fetch = 0.0
@@ -1323,29 +1347,23 @@ class ArenaEngine:
                         self._sync_market_snapshot()
                         if self.step_simulation(now):
                             await self.advance_round(now)
+                        if self.paper_trader is not None:
+                            await self.paper_trader.step_async(session, now)
                         await self.broadcast_ws()
-
-                        if now - self._last_heartbeat_ts >= self.cfg.heartbeat_interval_sec:
-                            self._last_heartbeat_ts = now
-                            snap = self.db.get_state_snapshot()
-                            alive = [b for b in snap["bots"] if b["status"] == "ALIVE"]
-                            leader = alive[0] if alive else snap["bots"][0]
-                            st = snap["tournament"]
-                            if st:
-                                await self.telegram.notify_heartbeat(
-                                    st["phase"],
-                                    st["current_round"],
-                                    len(alive),
-                                    leader["name"],
-                                    leader["equity_usd"],
-                                    st["usd_inr_rate"],
-                                )
                     except Exception as exc:
                         print(f"[Arena] Tick warning (continuing): {exc}")
 
                     await asyncio.sleep(self.cfg.tick_interval_sec)
         finally:
             await self.feed.stop_ws()
+
+    @staticmethod
+    def _is_admin_request(request: web.Request) -> bool:
+        expected = os.getenv("ADMIN_API_TOKEN", "").strip()
+        if not expected:
+            return False
+        provided = request.headers.get("X-Admin-Token", "").strip()
+        return bool(provided and provided == expected)
 
     def build_web_app(self) -> web.Application:
         @web.middleware
@@ -1356,7 +1374,7 @@ class ArenaEngine:
                 resp = await handler(request)
             resp.headers["Access-Control-Allow-Origin"] = "*"
             resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
-            resp.headers["Access-Control-Allow-Headers"] = "Content-Type"
+            resp.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Admin-Token"
             if request.path == "/" or request.path.endswith((".html", ".css", ".js")):
                 resp.headers["Cache-Control"] = "no-cache, must-revalidate"
             return resp
@@ -1366,21 +1384,30 @@ class ArenaEngine:
         async def handle_health(_: web.Request) -> web.Response:
             return web.json_response({"ok": True, "time": time.time()})
 
-        async def handle_state(_: web.Request) -> web.Response:
-            return web.json_response(self.db.get_state_snapshot())
+        async def handle_state(request: web.Request) -> web.Response:
+            return web.json_response(self.get_snapshot_payload(include_secrets=self._is_admin_request(request)))
+
+        async def handle_paper(request: web.Request) -> web.Response:
+            if self.paper_trader is None:
+                self._init_paper_trader()
+            assert self.paper_trader is not None
+            raw_snap = self.paper_trader.get_snapshot()
+            payload = raw_snap if self._is_admin_request(request) else sanitize_paper_snapshot(raw_snap)
+            return web.json_response(payload)
 
         async def handle_bot(request: web.Request) -> web.Response:
             bot_id = int(request.match_info["bot_id"])
             detail = self.db.get_bot_detail(bot_id)
             if not detail:
                 return web.json_response({"error": "Bot not found"}, status=404)
-            return web.json_response(detail)
+            payload = detail if self._is_admin_request(request) else sanitize_bot(detail, include_details=True)
+            return web.json_response(payload)
 
         async def handle_ws(request: web.Request) -> web.WebSocketResponse:
             ws = web.WebSocketResponse(heartbeat=25)
             await ws.prepare(request)
             self.ws_clients.add(ws)
-            await ws.send_str(json.dumps(self.db.get_state_snapshot()))
+            await ws.send_str(json.dumps(self.get_snapshot_payload(include_secrets=False)))
             try:
                 async for _ in ws:
                     pass
@@ -1388,7 +1415,9 @@ class ArenaEngine:
                 self.ws_clients.discard(ws)
             return ws
 
-        async def handle_x_posts(_: web.Request) -> web.Response:
+        async def handle_x_posts(request: web.Request) -> web.Response:
+            if not self._is_admin_request(request):
+                return web.json_response({"error": "Not found"}, status=404)
             posts = []
             if X_POSTS_DIR.exists():
                 for fp in sorted(X_POSTS_DIR.glob("*.md")):
@@ -1409,6 +1438,7 @@ class ArenaEngine:
 
         app.router.add_get("/api/health", handle_health)
         app.router.add_get("/api/state", handle_state)
+        app.router.add_get("/api/paper", handle_paper)
         app.router.add_get("/api/bot/{bot_id}", handle_bot)
         app.router.add_get("/api/x-posts", handle_x_posts)
         app.router.add_get("/ws", handle_ws)

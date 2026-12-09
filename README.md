@@ -6,14 +6,15 @@ Autonomous 100-bot meme-coin perpetuals tournament and live Hyperliquid champion
 
 - `config.py` — Tournament settings, Hyperliquid rules (`0.045%` taker fee, `$10.50` min notional guard), FX rate, and anti-pump-and-dump thresholds.
 - `engine/generate_bots.py` — Generates 100 uniquely named bots across 5 archetypes (`Cloudflare Workers AI` / `Groq` free tier + deterministic validator/fallback).
-- `engine/hyperliquid_feed.py` — Live Hyperliquid REST `/info` + WebSocket `allMids` feed and `HIGH_RISK_NEW_TOKEN` classifier (`<21d` listing age or `<$3M` 24h volume).
+- `engine/hyperliquid_feed.py` — Live Hyperliquid REST `/info` (mainnet + testnet), `l2Book` spread/depth slippage guard, WebSocket `allMids` sub-second callbacks, and token risk classifier.
 - `engine/indicators.py` — Pure-Python 1m/3m/5m indicators and mandatory parabolic pump-and-dump blocks.
-- `engine/arena_engine.py` — Paper engine, SQLite `tournament.db` state, 100→64 Preliminary + 64-bot Single-Elimination bracket, and `aiohttp` REST + WebSocket server.
-- `engine/telegram_notifier.py` — Phone notifications (prelim results, round upsets, live trades, 6h heartbeat, ₹1,000 kill-switch).
-- `engine/x_content_generator.py` — Auto-drafts X (Twitter) posts + screenshot guides into `x_posts/`.
-- `engine/champion_live.py` — Live Hyperliquid runner using a trade-only **Agent Wallet** and hard-coded **₹1,000 kill-switch**.
-- `web_gui/` — Dark-mode Hunger Games Arena dashboard (64-bot bracket, 1–100 leaderboard, Bot Inspector modal, Kill Feed).
-- `deploy/azure_setup.sh` — 24/7 Azure for Students VM + `cloudflared` HTTPS/WSS tunnel setup.
+- `engine/paper_trader.py` — Persistent SQLite paper-trading ledger for SavageBlade (`primary` live-parity vs `shadow` expanded-universe comparison) with `0.045%` taker fees, simulated/book slippage, SL/TP/trailing stops, and daily drawdown circuit breaker.
+- `engine/public_sanitizer.py` — Redacts proprietary strategy configs, indicator parameters, and SL/TP formulas from public API/WebSocket responses.
+- `engine/arena_engine.py` — Tournament archive state machine, Paper Trading runner, and `aiohttp` REST + WebSocket server.
+- `engine/telegram_notifier.py` — Phone notifications (live trades, daily drawdown alerts, ₹1,000 kill-switch).
+- `engine/champion_live.py` — Live Hyperliquid runner using a trade-only **Agent Wallet**, startup `user_state` position reconciliation, `allMids` sub-second exit monitoring, exchange-side SL/TP triggers, `l2Book` spread/depth guard, daily drawdown cooldown, and hard-coded **₹1,000 kill-switch**.
+- `web_gui/` — Public dashboard separating **Paper Trading** (flagship vs shadow comparison, equity curve, quant stats, ledger) from **Tournament Archive** (preserved Season 1 64-bot bracket, 1–100 standings, and 7-round podiums).
+- `deploy/azure_setup.sh` — 24/7 Microsoft Azure VM + persistent `DATA_DIR` + `cloudflared` HTTPS/WSS tunnel setup.
 
 ## Quick Start (Windows `cmd`, single-line commands)
 

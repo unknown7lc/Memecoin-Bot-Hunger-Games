@@ -17,6 +17,7 @@ venv/
 tournament.db
 tournament.db-wal
 tournament.db-shm
+live_state.json
 data/
 logs/
 *.log

@@ -3,35 +3,155 @@
 from __future__ import annotations
 
 import asyncio
+import inspect
 import json
 import os
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 import aiohttp
 import websockets
 
 from config import (
+    DEFAULT_MAX_SLIPPAGE_BPS,
+    DEFAULT_MAX_SPREAD_BPS,
     DEFAULT_USD_INR_RATE,
     HYPERLIQUID_INFO_URL,
+    HYPERLIQUID_TESTNET_INFO_URL,
+    HYPERLIQUID_TESTNET_WS_URL,
     HYPERLIQUID_WS_URL,
     NEW_TOKEN_MIN_24H_VOLUME_USD,
     NEW_TOKEN_MIN_LISTING_DAYS,
 )
 
 
-class HyperliquidFeed:
-    """Streams real-time Hyperliquid meme coin prices, candles, funding, and risk flags."""
+def evaluate_l2_execution(
+    book: Optional[Dict[str, Any]],
+    side: str,
+    notional_usd: float,
+    max_spread_bps: float = DEFAULT_MAX_SPREAD_BPS,
+    max_slippage_bps: float = DEFAULT_MAX_SLIPPAGE_BPS,
+) -> Dict[str, Any]:
+    """Check Hyperliquid l2Book spread and depth slippage before placing an order."""
+    if not book or not isinstance(book, dict):
+        return {"ok": False, "reason": "L2BOOK_UNAVAILABLE", "spread_bps": 0.0, "slippage_bps": 0.0}
 
-    def __init__(self, coins: List[str]) -> None:
+    levels = book.get("levels") or []
+    if len(levels) < 2 or not levels[0] or not levels[1]:
+        return {"ok": False, "reason": "L2BOOK_EMPTY", "spread_bps": 0.0, "slippage_bps": 0.0}
+
+    bids = levels[0]
+    asks = levels[1]
+    try:
+        best_bid = float(bids[0]["px"])
+        best_ask = float(asks[0]["px"])
+    except (KeyError, TypeError, ValueError, IndexError):
+        return {"ok": False, "reason": "L2BOOK_MALFORMED", "spread_bps": 0.0, "slippage_bps": 0.0}
+
+    if best_bid <= 0.0 or best_ask <= 0.0 or best_ask < best_bid:
+        return {"ok": False, "reason": "L2BOOK_CROSSED", "spread_bps": 0.0, "slippage_bps": 0.0}
+
+    mid_px = (best_bid + best_ask) / 2.0
+    spread_bps = ((best_ask - best_bid) / mid_px) * 10_000.0
+    if spread_bps > max_spread_bps:
+        return {
+            "ok": False,
+            "reason": f"SPREAD_TOO_WIDE ({spread_bps:.1f}bps > {max_spread_bps:.1f}bps)",
+            "mid_px": mid_px,
+            "best_bid": best_bid,
+            "best_ask": best_ask,
+            "spread_bps": spread_bps,
+            "slippage_bps": spread_bps / 2.0,
+        }
+
+    is_buy = side.upper() in ("LONG", "BUY")
+    book_side = asks if is_buy else bids
+    target_notional = max(0.0, float(notional_usd))
+
+    remaining = target_notional
+    filled_notional = 0.0
+    filled_qty = 0.0
+    total_depth_usd = 0.0
+
+    for lvl in book_side:
+        try:
+            px = float(lvl["px"])
+            sz = float(lvl["sz"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if px <= 0.0 or sz <= 0.0:
+            continue
+        lvl_notional = px * sz
+        total_depth_usd += lvl_notional
+        if remaining > 0.0:
+            take_notional = min(remaining, lvl_notional)
+            filled_notional += take_notional
+            filled_qty += take_notional / px
+            remaining -= take_notional
+
+    if target_notional > 0.0 and (filled_qty <= 0.0 or filled_notional < target_notional * 0.999):
+        return {
+            "ok": False,
+            "reason": f"INSUFFICIENT_DEPTH (${total_depth_usd:.2f} < ${target_notional:.2f})",
+            "mid_px": mid_px,
+            "best_bid": best_bid,
+            "best_ask": best_ask,
+            "spread_bps": spread_bps,
+            "slippage_bps": 999.0,
+            "available_depth_usd": total_depth_usd,
+        }
+
+    vwap_px = (filled_notional / filled_qty) if filled_qty > 0.0 else (best_ask if is_buy else best_bid)
+    slippage_bps = (abs(vwap_px - mid_px) / mid_px) * 10_000.0
+    if slippage_bps > max_slippage_bps:
+        return {
+            "ok": False,
+            "reason": f"SLIPPAGE_TOO_HIGH ({slippage_bps:.1f}bps > {max_slippage_bps:.1f}bps)",
+            "mid_px": mid_px,
+            "best_bid": best_bid,
+            "best_ask": best_ask,
+            "spread_bps": spread_bps,
+            "vwap_px": vwap_px,
+            "slippage_bps": slippage_bps,
+            "available_depth_usd": total_depth_usd,
+        }
+
+    return {
+        "ok": True,
+        "reason": "OK",
+        "mid_px": mid_px,
+        "best_bid": best_bid,
+        "best_ask": best_ask,
+        "spread_bps": spread_bps,
+        "vwap_px": vwap_px,
+        "slippage_bps": slippage_bps,
+        "available_depth_usd": total_depth_usd,
+    }
+
+
+class HyperliquidFeed:
+    """Streams real-time Hyperliquid meme coin prices, candles, l2Book, funding, and risk flags."""
+
+    def __init__(self, coins: List[str], use_testnet: bool = False) -> None:
         self.requested_coins = list(coins)
+        self.use_testnet = bool(use_testnet)
+        self.info_url = HYPERLIQUID_TESTNET_INFO_URL if self.use_testnet else HYPERLIQUID_INFO_URL
+        self.ws_url = HYPERLIQUID_TESTNET_WS_URL if self.use_testnet else HYPERLIQUID_WS_URL
         self.active_coins: List[str] = []
         self.markets: Dict[str, Dict[str, Any]] = {}
         self.candles_1m: Dict[str, List[Dict[str, float]]] = {}
         self.candles_5m: Dict[str, List[Dict[str, float]]] = {}
+        self.l2_books: Dict[str, Dict[str, Any]] = {}
+        self._l2_fetched_at: Dict[str, float] = {}
         self.listing_age_days: Dict[str, int] = {}
         self._ws_task: Optional[asyncio.Task[None]] = None
+        self._mids_callbacks: List[Callable[[Dict[str, float], float], Any]] = []
+        self.last_ws_msg_at: float = 0.0
         self._running = False
+
+    def add_mids_callback(self, cb: Callable[[Dict[str, float], float], Any]) -> None:
+        if cb not in self._mids_callbacks:
+            self._mids_callbacks.append(cb)
 
     async def fetch_usd_inr_rate(self, session: aiohttp.ClientSession) -> float:
         override = os.getenv("USD_INR_RATE", "").strip()
@@ -55,7 +175,7 @@ class HyperliquidFeed:
         last_exc: Optional[Exception] = None
         for attempt in range(3):
             try:
-                async with session.post(HYPERLIQUID_INFO_URL, json=payload, timeout=15) as resp:
+                async with session.post(self.info_url, json=payload, timeout=15) as resp:
                     if resp.status == 200:
                         return await resp.json()
                     text = await resp.text()
@@ -199,6 +319,26 @@ class HyperliquidFeed:
             await asyncio.gather(*(_load_coin(c) for c in batch))
             await asyncio.sleep(0.15)
 
+    async def fetch_l2_book(
+        self,
+        session: aiohttp.ClientSession,
+        coin: str,
+        max_age_sec: float = 2.0,
+    ) -> Optional[Dict[str, Any]]:
+        now = time.time()
+        cached = self.l2_books.get(coin)
+        if cached and (now - self._l2_fetched_at.get(coin, 0.0)) < max_age_sec:
+            return cached
+        try:
+            book = await self._post_info(session, {"type": "l2Book", "coin": coin})
+            if isinstance(book, dict) and book.get("levels"):
+                self.l2_books[coin] = book
+                self._l2_fetched_at[coin] = now
+                return book
+        except Exception:
+            pass
+        return cached
+
     async def start_ws(self) -> None:
         self._running = True
         self._ws_task = asyncio.create_task(self._ws_loop())
@@ -215,7 +355,7 @@ class HyperliquidFeed:
     async def _ws_loop(self) -> None:
         while self._running:
             try:
-                async with websockets.connect(HYPERLIQUID_WS_URL, ping_interval=20, ping_timeout=20) as ws:
+                async with websockets.connect(self.ws_url, ping_interval=20, ping_timeout=20) as ws:
                     await ws.send(json.dumps({"method": "subscribe", "subscription": {"type": "allMids"}}))
                     while self._running:
                         raw = await asyncio.wait_for(ws.recv(), timeout=30)
@@ -223,17 +363,28 @@ class HyperliquidFeed:
                         if msg.get("channel") == "allMids":
                             mids = msg.get("data", {}).get("mids", {})
                             now = time.time()
+                            self.last_ws_msg_at = now
+                            updated_mids: Dict[str, float] = {}
                             for coin in self.active_coins:
                                 if coin in mids:
                                     px = float(mids[coin])
                                     if px > 0 and coin in self.markets:
                                         self.markets[coin]["mark_px"] = px
                                         self.markets[coin]["updated_at"] = now
+                                        updated_mids[coin] = px
                                         c1 = self.candles_1m.get(coin)
                                         if c1:
                                             c1[-1]["c"] = px
                                             c1[-1]["h"] = max(c1[-1]["h"], px)
                                             c1[-1]["l"] = min(c1[-1]["l"], px)
+                            if updated_mids and self._mids_callbacks:
+                                for cb in list(self._mids_callbacks):
+                                    try:
+                                        res = cb(updated_mids, now)
+                                        if inspect.isawaitable(res):
+                                            await res
+                                    except Exception as cb_exc:
+                                        print(f"[HyperliquidFeed] WS callback warning: {cb_exc}")
             except asyncio.CancelledError:
                 break
             except Exception:

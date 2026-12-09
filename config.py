@@ -14,6 +14,7 @@ load_dotenv(BASE_DIR / ".env")
 
 _DATA_DIR = os.getenv("RAILWAY_VOLUME_MOUNT_PATH") or os.getenv("DATA_DIR")
 DB_PATH = (Path(_DATA_DIR) / "tournament.db") if _DATA_DIR else (BASE_DIR / "tournament.db")
+LIVE_STATE_PATH = (Path(_DATA_DIR) / "live_state.json") if _DATA_DIR else (BASE_DIR / "live_state.json")
 BOTS_JSON_PATH = BASE_DIR / "engine" / "bots.json"
 RESTORE_SNAPSHOT_PATH = BASE_DIR / "engine" / "restore_snapshot.json"
 X_POSTS_DIR = BASE_DIR / "x_posts"
@@ -21,18 +22,27 @@ WEB_GUI_DIR = BASE_DIR / "web_gui"
 
 HYPERLIQUID_INFO_URL = "https://api.hyperliquid.xyz/info"
 HYPERLIQUID_WS_URL = "https://api.hyperliquid.xyz/ws"
+HYPERLIQUID_TESTNET_INFO_URL = "https://api.hyperliquid-testnet.xyz/info"
+HYPERLIQUID_TESTNET_WS_URL = "https://api.hyperliquid-testnet.xyz/ws"
 
 # Hyperliquid trading rules & fees
 TAKER_FEE_RATE = 0.00045  # 0.045% per side on notional
 MIN_ORDER_NOTIONAL_USD = 10.50  # $10 Hyperliquid min + $0.50 safety buffer
 DEFAULT_USD_INR_RATE = 93.02  # ₹2,000 ≈ $21.50
 
-# Anti-pump-and-dump thresholds
+# Anti-pump-and-dump & execution guard thresholds
 NEW_TOKEN_MIN_LISTING_DAYS = 21
 NEW_TOKEN_MIN_24H_VOLUME_USD = 3_000_000.0
+SHADOW_MIN_24H_VOLUME_USD = 750_000.0
 PARABOLIC_PUMP_PCT_15M = 25.0  # Block blind market buys if 15m spike > 25% without pullback
 NEW_TOKEN_SIZE_MULTIPLIER = 0.60
 NEW_TOKEN_TRAIL_MULTIPLIER = 0.65
+
+DEFAULT_MAX_SPREAD_BPS = 25.0
+DEFAULT_MAX_SLIPPAGE_BPS = 35.0
+DEFAULT_DAILY_MAX_DRAWDOWN_PCT = 12.0
+DEFAULT_DAILY_COOLDOWN_MIN = 240
+SIMULATED_BASE_SLIPPAGE_BPS = 3.0
 
 DEFAULT_MEMECOINS: List[str] = [
     "DOGE",

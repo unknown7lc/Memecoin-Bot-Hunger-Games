@@ -1,60 +1,72 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Memecoin Bot Hunger Games</title>
+  <title>SavageBlade — Hyperliquid Quant Bot &amp; Season 1 Archive</title>
+  <link rel="icon" type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23E5A93B' stroke-width='2'%3E%3Cpath d='M12 2.5l7.5 3.2v5.8c0 5-3.3 8.9-7.5 10.8-4.2-1.9-7.5-5.8-7.5-10.8V5.7L12 2.5z'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=9" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=11" />
 </head>
+
 <body>
   <header class="topbar">
     <div class="brand-row">
       <div class="brand">
-        <div class="brand-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 2.5l7 3v5.8c0 5-3.1 8.8-7 10.7-3.9-1.9-7-5.7-7-10.7V5.5l7-3z"/>
-            <polyline points="8.2 13.4 10.6 10.7 12.7 12.6 15.8 9.1"/>
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2.5l7.5 3.2v5.8c0 5-3.3 8.9-7.5 10.8-4.2-1.9-7.5-5.8-7.5-10.8V5.7L12 2.5z" />
+            <polyline points="8 13.5 10.8 10.5 13 12.7 16.2 8.8" />
           </svg>
         </div>
         <div class="brand-copy">
-          <h1>Memecoin Bot Hunger Games</h1>
-          <p class="subtitle">100 meme coin perp bots &middot; ₹2,000 (~$21.50 USDC) parity &middot; Single elimination</p>
+          <h1>SavageBlade</h1>
+          <p class="subtitle">Hyperliquid Perpetuals Quant Bot &amp; Forward-Test Ledger</p>
         </div>
       </div>
+
+      <nav class="mode-switch" aria-label="Primary Workspace">
+        <button class="mode-btn active" data-mode="paper">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+          </svg>
+          <span>Paper Trading</span>
+        </button>
+        <button class="mode-btn" data-mode="archive">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+            <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+            <path d="M4 22h16" />
+            <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+          </svg>
+          <span>Tournament Archive</span>
+        </button>
+      </nav>
 
       <div class="header-actions">
         <div class="conn-pill" id="conn-badge">
           <span class="dot"></span>
           <span id="conn-text">Connecting</span>
         </div>
-        <button id="api-toggle-btn" class="icon-btn" title="API Connection Settings" aria-label="API Connection Settings">
-          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <button id="api-toggle-btn" class="icon-btn" title="API Connection Settings"
+          aria-label="API Connection Settings">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"
+            stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            <path
+              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z">
+            </path>
           </svg>
         </button>
-      </div>
-    </div>
-
-    <div class="hud-stats">
-      <div class="hud-pill">
-        <span class="hud-label">Round</span>
-        <span class="hud-val" id="hud-round">--</span>
-      </div>
-      <div class="hud-pill">
-        <span class="hud-label">Time Left</span>
-        <span class="hud-val mono" id="hud-timer">--:--</span>
-      </div>
-      <div class="hud-pill">
-        <span class="hud-label">Survivors</span>
-        <span class="hud-val ok" id="hud-alive">-- / 100</span>
-      </div>
-      <div class="hud-pill">
-        <span class="hud-label">Eliminated</span>
-        <span class="hud-val danger" id="hud-dead">0</span>
       </div>
     </div>
 
@@ -67,70 +79,310 @@
     </div>
   </header>
 
-  <section id="champion-banner" class="champion-banner hidden">
-    <div class="champ-info">
-      <div class="champ-crown">
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M2 4l3 12h14l3-12-6 7-4-7-4 7-6-7zm3 16h14"/>
-        </svg>
-        <span>Sole Survivor &amp; Live Hyperliquid Champion</span>
+  <!-- =========================================================
+       WORKSPACE 1: PAPER TRADING (PUBLIC PRODUCT SHOWCASE)
+       ========================================================= -->
+  <div id="mode-paper" class="workspace active">
+    <section class="hero-strip">
+      <div class="hero-identity">
+        <div class="hero-badge-row">
+          <span class="champion-pill">Season 1 Winner (1 / 100 Bots)</span>
+          <span class="ip-pill">Strategy Logic Sealed</span>
+        </div>
+        <h2>Verified Forward-Test Ledger on Hyperliquid</h2>
+        <p class="hero-lead">
+          SavageBlade outlasted 99 competing perpetual bots across seven elimination rounds. Every simulated trade
+          below runs continuously against live Hyperliquid orderbooks, 0.045% taker fees, and sub-second WebSocket exit
+          monitoring—proving real execution performance while keeping proprietary alpha sealed.
+        </p>
+        <div class="guard-pills" id="paper-guard-pills">
+          <span class="guard-tag">Sub-Second WS Exits</span>
+          <span class="guard-tag">Orderbook Depth Guard</span>
+          <span class="guard-tag">Daily Drawdown Breaker</span>
+          <span class="guard-tag">Anti-Pump Filter</span>
+          <span class="guard-tag">Isolated Margin</span>
+        </div>
       </div>
-      <div class="champ-main">
-        <span id="champ-name" class="champ-name">--</span>
-        <span id="champ-meta" class="champ-meta">--</span>
-      </div>
-    </div>
-    <button id="champ-inspect-btn" class="btn-gold">Inspect Strategy</button>
-  </section>
 
-  <nav class="view-tabs" aria-label="Arena views">
-    <div class="tabs-left">
+      <div class="sub-card">
+        <div class="sub-head">
+          <span class="sub-title">Managed Access &amp; Transparency</span>
+          <span class="sub-status">Forward-Testing</span>
+        </div>
+        <div class="boundary-grid">
+          <div class="boundary-col">
+            <span class="b-head teal">Publicly Auditable</span>
+            <ul class="b-list">
+              <li>Live equity curve &amp; drawdown</li>
+              <li>Orderbook slippage &amp; 0.045% fees</li>
+              <li>Win rate, streaks &amp; asset PnL</li>
+            </ul>
+          </div>
+          <div class="boundary-col">
+            <span class="b-head amber">Sealed IP (Subscriber Only)</span>
+            <ul class="b-list">
+              <li>Signal triggers &amp; indicator logic</li>
+              <li>Entry thresholds &amp; coin filters</li>
+              <li>Sizing &amp; stop-loss formulas</li>
+            </ul>
+          </div>
+        </div>
+        <div class="sub-footer">
+          <span class="muted">Shadow alpha delta vs benchmark:</span>
+          <span id="hero-alpha-delta" class="mono pos-text">+0.00%</span>
+        </div>
+      </div>
+    </section>
+
+    <main class="paper-layout">
+      <section class="paper-stage">
+        <!-- Side-by-side Variant Selector Cards -->
+        <div class="variant-grid" id="paper-variant-cards">
+          <button class="variant-card active" data-variant="primary" type="button">
+            <div class="vc-top">
+              <div>
+                <div class="vc-name" id="vc-primary-name">SavageBlade · Flagship Live-Parity</div>
+                <div class="vc-sub" id="vc-primary-sub">Strict institutional liquidity filter, orderbook depth guard &amp; sub-second WebSocket risk engine</div>
+              </div>
+              <span class="vc-status" id="vc-primary-status">ACTIVE</span>
+            </div>
+            <div class="vc-metrics">
+              <div>
+                <span class="vc-k">Equity</span>
+                <span class="vc-v mono" id="vc-primary-eq">--</span>
+              </div>
+              <div>
+                <span class="vc-k">Return</span>
+                <span class="vc-v mono" id="vc-primary-ret">--</span>
+              </div>
+              <div>
+                <span class="vc-k">Win Rate</span>
+                <span class="vc-v mono" id="vc-primary-wr">--</span>
+              </div>
+              <div>
+                <span class="vc-k">Profit Factor</span>
+                <span class="vc-v mono" id="vc-primary-pf">--</span>
+              </div>
+            </div>
+          </button>
+
+          <button class="variant-card" data-variant="shadow" type="button">
+            <div class="vc-top">
+              <div>
+                <div class="vc-name" id="vc-shadow-name">SavageBlade · Shadow Benchmark</div>
+                <div class="vc-sub" id="vc-shadow-sub">Parallel A/B forward-test across broader established meme perpetuals</div>
+              </div>
+              <span class="vc-status" id="vc-shadow-status">ACTIVE</span>
+            </div>
+            <div class="vc-metrics">
+              <div>
+                <span class="vc-k">Equity</span>
+                <span class="vc-v mono" id="vc-shadow-eq">--</span>
+              </div>
+              <div>
+                <span class="vc-k">Return</span>
+                <span class="vc-v mono" id="vc-shadow-ret">--</span>
+              </div>
+              <div>
+                <span class="vc-k">Win Rate</span>
+                <span class="vc-v mono" id="vc-shadow-wr">--</span>
+              </div>
+              <div>
+                <span class="vc-k">Profit Factor</span>
+                <span class="vc-v mono" id="vc-shadow-pf">--</span>
+              </div>
+            </div>
+          </button>
+        </div>
+
+        <!-- Dual-Line Equity Comparison Chart -->
+        <div class="panel-card">
+          <div class="panel-head-row">
+            <div>
+              <h3>Equity Curve Comparison (USDC)</h3>
+              <p class="muted">Mark-to-market equity after 0.045% taker fees and live orderbook slippage</p>
+            </div>
+            <div class="chart-legend">
+              <span class="c-leg teal"><span class="swatch"></span>Flagship Live-Parity</span>
+              <span class="c-leg amber"><span class="swatch"></span>Shadow Benchmark</span>
+            </div>
+          </div>
+          <div id="paper-equity-chart" class="equity-chart-box"></div>
+        </div>
+
+        <!-- Detailed Quantitative Telemetry -->
+        <div class="panel-card">
+          <div class="panel-head-row">
+            <div>
+              <h3 id="stats-panel-title">Quantitative Telemetry — Flagship Live-Parity</h3>
+              <p class="muted" id="stats-panel-sub">Risk-adjusted execution metrics updated on every market tick</p>
+            </div>
+            <div class="exit-chips" id="paper-exit-chips"></div>
+          </div>
+          <div class="kpi-strip" id="paper-kpi-strip"></div>
+          <div class="quant-grid" id="paper-quant-grid"></div>
+        </div>
+
+        <!-- Open Positions & Per-Asset Attribution -->
+        <div class="split-two">
+          <div class="panel-card">
+            <div class="panel-head-row">
+              <h3>Open Positions (<span id="paper-open-count">0</span>)</h3>
+              <span class="muted">Sub-second WebSocket exit watch</span>
+            </div>
+            <div class="table-wrap compact-wrap">
+              <table class="data-table compact">
+                <thead>
+                  <tr>
+                    <th>Asset</th>
+                    <th>Side</th>
+                    <th>Entry</th>
+                    <th>Mark</th>
+                    <th>Protection</th>
+                    <th>uPnL / ROE</th>
+                  </tr>
+                </thead>
+                <tbody id="paper-positions-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-head-row">
+              <h3>Asset Attribution</h3>
+              <span class="muted">Round-trip net PnL by perpetual</span>
+            </div>
+            <div class="table-wrap compact-wrap">
+              <table class="data-table compact">
+                <thead>
+                  <tr>
+                    <th>Asset</th>
+                    <th>Trades</th>
+                    <th>Win Rate</th>
+                    <th>Volume</th>
+                    <th>Net PnL</th>
+                  </tr>
+                </thead>
+                <tbody id="paper-coin-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Paper Trade Ledger -->
+        <div class="panel-card">
+          <div class="panel-head-row">
+            <div>
+              <h3>Simulated Execution Ledger</h3>
+              <p class="muted">Includes entry/exit fills, slippage bps, taker fees, hold duration, and risk exit trigger</p>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Action</th>
+                  <th>Asset</th>
+                  <th>Position</th>
+                  <th>Entry &rarr; Exit</th>
+                  <th>Slippage</th>
+                  <th>Fee</th>
+                  <th>Hold</th>
+                  <th>Net PnL</th>
+                  <th>Trigger</th>
+                </tr>
+              </thead>
+              <tbody id="paper-trades-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Telemetry Rail -->
+      <aside class="telemetry-rail">
+        <div class="rail-card">
+          <div class="rail-head">
+            <h3>Hyperliquid Perps Watch</h3>
+            <span class="live-tag">Live Feed</span>
+          </div>
+          <div id="paper-market-list" class="market-list"></div>
+        </div>
+
+        <div class="rail-card">
+          <div class="rail-head">
+            <h3>Execution &amp; Guard Log</h3>
+            <span class="muted">Fills &amp; Blocks</span>
+          </div>
+          <div id="paper-events-list" class="events-list"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- =========================================================
+       WORKSPACE 2: TOURNAMENT ARCHIVE (PRESERVED HISTORICAL LOG)
+       ========================================================= -->
+  <div id="mode-archive" class="workspace">
+    <section class="archive-banner">
+      <div>
+        <div class="archive-kicker">Season 1 Historical Memory &middot; Tournament Completed</div>
+        <div class="archive-headline">
+          <span id="champ-name" class="champ-name">#22 SavageBlade</span>
+          <span id="champ-meta" class="champ-meta">Sole Survivor of 100 Bots &middot; 7 Rounds</span>
+        </div>
+      </div>
+      <div class="archive-summary-pills">
+        <div class="arch-stat">
+          <span class="k">Bots Entered</span>
+          <span class="v mono" id="arch-total-bots">100</span>
+        </div>
+        <div class="arch-stat">
+          <span class="k">Rounds</span>
+          <span class="v mono" id="arch-total-rounds">7</span>
+        </div>
+        <div class="arch-stat">
+          <span class="k">Liquidations</span>
+          <span class="v mono" id="arch-total-liqs">--</span>
+        </div>
+        <div class="arch-stat">
+          <span class="k">Upsets</span>
+          <span class="v mono" id="arch-total-upsets">--</span>
+        </div>
+        <div class="arch-stat">
+          <span class="k">Champ Win Rate</span>
+          <span class="v mono pos-text" id="arch-champ-wr">--</span>
+        </div>
+        <button id="champ-inspect-btn" class="btn-amber">Inspect Champion Record</button>
+      </div>
+    </section>
+
+    <nav class="sub-tabs" aria-label="Tournament archive views">
       <button class="tab-btn active" data-tab="bracket">
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 4.5h5v5H3M3 14.5h5v5H3M8 7h4v10H8M12 12h4.5"/>
-          <circle cx="19" cy="12" r="2.2"/>
-        </svg>
-        <span>Bracket</span>
+        <span>Bracket Tree</span>
       </button>
       <button class="tab-btn" data-tab="leaderboard">
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
-        </svg>
-        <span>Leaderboard</span>
+        <span>Final Standings (1–100)</span>
       </button>
       <button class="tab-btn" data-tab="rounds">
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="8" r="6"/><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"/>
-        </svg>
-        <span>Round History</span>
+        <span>Round Podiums</span>
       </button>
       <button class="tab-btn" data-tab="trades">
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
-        </svg>
-        <span>Trades</span>
+        <span>Tournament Trades &amp; Cannon Feed</span>
       </button>
-      <button class="tab-btn mobile-only" data-tab="feed">
-        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/>
-        </svg>
-        <span>Markets &amp; Feed</span>
-      </button>
-    </div>
-  </nav>
+    </nav>
 
-  <main class="arena-layout">
-    <section class="main-stage">
+    <main class="archive-stage">
       <!-- BRACKET VIEW -->
       <div id="tab-bracket" class="tab-panel active">
-        <div class="panel-header">
+        <div class="panel-head-row">
           <div>
-            <h2 id="bracket-title">64-Bot Single-Elimination Bracket</h2>
+            <h2 id="bracket-title">Season 1 Finals Path &amp; Champion</h2>
             <p class="muted" id="bracket-subtitle">Standard seeding (#1 vs #64). Survivors reset to ₹2,000 (~$21.50 USDC) each round.</p>
           </div>
           <div class="bracket-controls desktop-only">
             <div id="desktop-scope-pills" class="scope-pills">
-              <button class="scope-pill active" data-scope="ACTIVE">Live Stage</button>
+              <button class="scope-pill active" data-scope="ACTIVE">Finals Path</button>
               <button class="scope-pill" data-scope="Q1" title="Top-Left (#1 Seed Region)">Q1</button>
               <button class="scope-pill" data-scope="Q2" title="Bottom-Left (#4 Seed Region)">Q2</button>
               <button class="scope-pill" data-scope="Q3" title="Top-Right (#2 Seed Region)">Q3</button>
@@ -146,19 +398,19 @@
         </div>
 
         <div class="bracket-legend">
-          <span class="legend-chip legend-upset"><span class="legend-swatch"></span>Yellow outline = Upset (lower seed won)</span>
+          <span class="legend-chip legend-upset"><span class="legend-swatch"></span>Upset (lower seed won)</span>
           <span class="legend-chip legend-win"><span class="legend-swatch"></span>Winner</span>
           <span class="legend-chip legend-liq"><span class="legend-swatch"></span>Liquidated</span>
-          <span class="legend-chip muted desktop-only">Drag bracket to pan &middot; Wheel scrolls page</span>
+          <span class="legend-chip muted desktop-only">Drag bracket horizontally to pan</span>
         </div>
 
         <div id="mobile-round-pills" class="mobile-round-pills">
           <button class="round-pill" data-round="R64">R64</button>
           <button class="round-pill" data-round="R32">R32</button>
           <button class="round-pill" data-round="S16">Sweet 16</button>
-          <button class="round-pill active" data-round="E8">Elite 8</button>
+          <button class="round-pill" data-round="E8">Elite 8</button>
           <button class="round-pill" data-round="F4">Final 4</button>
-          <button class="round-pill" data-round="FINALE">Finale</button>
+          <button class="round-pill active" data-round="FINALE">Finale</button>
         </div>
         <div id="mobile-filter-pills" class="mobile-filter-pills"></div>
         <div id="mobile-bracket-list" class="mobile-bracket-list"></div>
@@ -170,45 +422,36 @@
 
       <!-- LEADERBOARD VIEW -->
       <div id="tab-leaderboard" class="tab-panel">
-        <div class="panel-header">
+        <div class="panel-head-row">
           <div>
-            <h2>Arena Leaderboard (1–100)</h2>
-            <p class="muted">Tap any bot to inspect strategy parameters, open positions, and fills.</p>
+            <h2>Final Standings (1–100)</h2>
+            <p class="muted">Ordered by final tournament finish (Champion first). Proprietary strategy configs are sealed.</p>
           </div>
           <div class="filters">
             <input type="text" id="search-bot" placeholder="Search bot name..." />
-            <select id="filter-archetype">
-              <option value="ALL">All Archetypes</option>
-              <option value="momentum_breakout">Momentum Breakout</option>
-              <option value="rsi_bollinger_reversion">RSI/BB Reversion</option>
-              <option value="volatility_volume_spike">Vol Spike</option>
-              <option value="ema_crossover_trend">EMA Crossover</option>
-              <option value="funding_liquidation_fade">Funding Fade</option>
-            </select>
             <select id="filter-status">
               <option value="ALL">All Statuses</option>
-              <option value="ALIVE">Alive</option>
+              <option value="CHAMPION">Champion</option>
               <option value="ELIMINATED">Eliminated</option>
               <option value="LIQUIDATED">Liquidated</option>
-              <option value="CHAMPION">Champion</option>
             </select>
           </div>
         </div>
         <div class="table-wrap">
-          <table class="arena-table">
+          <table class="data-table">
             <thead>
               <tr>
-                <th data-sort="rank">Rank</th>
+                <th data-sort="rank">Place</th>
+                <th data-sort="seed">Seed</th>
                 <th data-sort="name">Bot</th>
-                <th data-sort="archetype">Archetype</th>
-                <th data-sort="winrate">W / L</th>
-                <th data-sort="ls">L / S</th>
-                <th data-sort="lev">Lev</th>
-                <th data-sort="equity">Round Bal</th>
-                <th data-sort="pnl">Round PnL</th>
-                <th data-sort="cum_pnl">Total PnL</th>
+                <th data-sort="winrate">Win Rate (W/L)</th>
+                <th data-sort="ls">Long / Short</th>
+                <th data-sort="lev">Peak Lev</th>
+                <th data-sort="equity">Final Round Bal</th>
+                <th data-sort="pnl">Final Round PnL</th>
+                <th data-sort="cum_pnl">Cumulative PnL</th>
                 <th>Curve</th>
-                <th>Status</th>
+                <th>Outcome</th>
               </tr>
             </thead>
             <tbody id="leaderboard-body"></tbody>
@@ -218,44 +461,24 @@
 
       <!-- ROUND HISTORY VIEW -->
       <div id="tab-rounds" class="tab-panel">
-        <div class="panel-header">
+        <div class="panel-head-row">
           <div>
             <h2>Round-by-Round History &amp; Top 3 Podiums</h2>
-            <p class="muted">Saved results from every completed round without losing bot stats after balance resets.</p>
+            <p class="muted">Permanent memory of all 7 tournament rounds from Preliminary through Grand Finale.</p>
           </div>
         </div>
         <div id="round-history-grid" class="round-history-grid"></div>
       </div>
 
-      <!-- LIVE POSITIONS & TRADES VIEW -->
+      <!-- ARCHIVE TRADES & CANNON FEED -->
       <div id="tab-trades" class="tab-panel">
-        <div class="split-grid">
-          <div>
-            <div class="panel-header">
-              <h2>Open Positions (<span id="open-pos-count">0</span>)</h2>
+        <div class="split-two">
+          <div class="panel-card">
+            <div class="panel-head-row">
+              <h3>Recent Tournament Fills &amp; Liquidations</h3>
             </div>
             <div class="table-wrap">
-              <table class="arena-table compact">
-                <thead>
-                  <tr>
-                    <th>Bot</th>
-                    <th>Asset</th>
-                    <th>Side</th>
-                    <th class="hide-sm">Entry</th>
-                    <th class="hide-sm">Liq Px</th>
-                    <th>uPnL</th>
-                  </tr>
-                </thead>
-                <tbody id="positions-body"></tbody>
-              </table>
-            </div>
-          </div>
-          <div>
-            <div class="panel-header">
-              <h2>Recent Fills &amp; Liquidations</h2>
-            </div>
-            <div class="table-wrap">
-              <table class="arena-table compact">
+              <table class="data-table compact">
                 <thead>
                   <tr>
                     <th>Bot</th>
@@ -263,70 +486,27 @@
                     <th>Asset</th>
                     <th>Side</th>
                     <th>Result</th>
-                    <th class="hide-sm">Reason</th>
+                    <th>Trigger</th>
                   </tr>
                 </thead>
                 <tbody id="trades-body"></tbody>
               </table>
             </div>
           </div>
-        </div>
-      </div>
 
-      <!-- MOBILE MARKETS & KILL FEED PANEL -->
-      <div id="tab-feed" class="tab-panel">
-        <div class="mobile-feed-grid">
-          <div class="side-card">
-            <div class="side-header">
-              <h3>
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
-                <span>Meme Coin Perps</span>
-              </h3>
-              <span class="badge-live">Hyperliquid</span>
+          <div class="panel-card">
+            <div class="panel-head-row">
+              <h3>Arena Cannon Event Log</h3>
+              <span class="muted">Historical Milestones</span>
             </div>
-            <div id="mobile-market-ticker" class="market-list"></div>
-          </div>
-          <div class="side-card">
-            <div class="side-header">
-              <h3>
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="1" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="1" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="23" y2="12"/></svg>
-                <span>Arena Cannon Feed</span>
-              </h3>
-              <span class="muted">Live Events</span>
-            </div>
-            <div id="mobile-kill-feed" class="kill-feed"></div>
+            <div id="kill-feed" class="kill-feed"></div>
           </div>
         </div>
       </div>
-    </section>
+    </main>
+  </div>
 
-    <!-- DESKTOP SIDEBAR: LIVE MARKET & KILL FEED -->
-    <aside class="sidebar">
-      <div class="side-card">
-        <div class="side-header">
-          <h3>
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
-            <span>Meme Coin Perps</span>
-          </h3>
-          <span class="badge-live">Hyperliquid</span>
-        </div>
-        <div id="market-ticker" class="market-list"></div>
-      </div>
-
-      <div class="side-card cannon-card">
-        <div class="side-header">
-          <h3>
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="1" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="1" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="23" y2="12"/></svg>
-            <span>Arena Cannon Feed</span>
-          </h3>
-          <span class="muted">Live Events</span>
-        </div>
-        <div id="kill-feed" class="kill-feed"></div>
-      </div>
-    </aside>
-  </main>
-
-  <!-- BOT INSPECTOR MODAL -->
+  <!-- PUBLIC BOT ARCHIVE MODAL (STRATEGY SECRETS REDACTED) -->
   <div id="bot-modal" class="modal hidden" role="dialog" aria-modal="true">
     <div class="modal-backdrop" id="modal-backdrop"></div>
     <div class="modal-dialog">
@@ -334,67 +514,59 @@
         <div>
           <div class="modal-title-row">
             <h2 id="modal-bot-name">Bot Name</h2>
-            <span id="modal-bot-status" class="status-badge">Alive</span>
+            <span id="modal-bot-status" class="status-badge">Champion</span>
           </div>
           <p id="modal-bot-sub" class="muted">--</p>
         </div>
         <button id="modal-close" class="close-btn" aria-label="Close modal">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
           </svg>
         </button>
       </div>
 
       <div class="modal-metrics">
         <div class="metric-box">
-          <span class="label">Round Equity (Start <span id="modal-start-eq">--</span>)</span>
-          <span id="modal-equity" class="value">--</span>
+          <span class="label">Final Round Equity (<span id="modal-start-eq">--</span> start)</span>
+          <span id="modal-equity" class="value mono">--</span>
         </div>
         <div class="metric-box">
-          <span class="label">Current Round PnL</span>
-          <span id="modal-pnl" class="value">--</span>
-          <span id="modal-pnl-sub" class="muted" style="font-size:0.7rem">--</span>
+          <span class="label">Final Round PnL</span>
+          <span id="modal-pnl" class="value mono">--</span>
+          <span id="modal-pnl-sub" class="muted" style="font-size:0.72rem">--</span>
         </div>
         <div class="metric-box">
-          <span class="label">Total Cumulative PnL</span>
-          <span id="modal-cum-pnl" class="value">--</span>
-          <span id="modal-cum-sub" class="muted" style="font-size:0.7rem">--</span>
+          <span class="label">Cumulative Tournament PnL</span>
+          <span id="modal-cum-pnl" class="value mono">--</span>
+          <span id="modal-cum-sub" class="muted" style="font-size:0.72rem">--</span>
         </div>
         <div class="metric-box">
-          <span class="label">Champion Win Odds</span>
-          <span id="modal-odds" class="value odds-value">--</span>
-          <span id="modal-wl" class="muted" style="font-size:0.7rem">--</span>
+          <span class="label">Record &amp; Peak Leverage</span>
+          <span id="modal-wl" class="value mono">--</span>
+          <span id="modal-lev" class="muted" style="font-size:0.72rem">--</span>
         </div>
       </div>
 
       <div class="modal-section">
-        <h4>Round-by-Round Performance</h4>
+        <h4>Round-by-Round Tournament Log</h4>
         <div id="modal-rounds" class="modal-table-box"></div>
       </div>
 
       <div class="modal-section">
-        <h4>Equity Curve (USDC)</h4>
+        <h4 id="modal-chart-title">Equity Curve (USDC)</h4>
         <div id="modal-sparkline" class="modal-chart"></div>
       </div>
 
       <div class="modal-section">
-        <h4>Open Positions</h4>
-        <div id="modal-positions" class="modal-table-box"></div>
-      </div>
-
-      <div class="modal-two-col">
-        <div class="modal-section">
-          <h4>Strategy Configuration</h4>
-          <pre id="modal-json" class="json-box"></pre>
-        </div>
-        <div class="modal-section">
-          <h4>Recent Trade History</h4>
-          <div id="modal-trades" class="modal-trades-list"></div>
-        </div>
+        <h4>Archived Trade History (Signals Sealed)</h4>
+        <div id="modal-trades" class="modal-trades-list"></div>
       </div>
     </div>
   </div>
 
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=11"></script>
 </body>
+
 </html>
