@@ -25,6 +25,24 @@ from config import (
 )
 
 
+def rank_coins_by_liquidity(
+    markets: Dict[str, Dict[str, Any]],
+    candidate_coins: List[str],
+) -> List[str]:
+    """Deduplicate coins and rank highest 24h USD volume first so deep books take priority."""
+    seen: set[str] = set()
+    unique: List[str] = []
+    for coin in candidate_coins:
+        if coin and coin not in seen:
+            seen.add(coin)
+            unique.append(coin)
+    return sorted(
+        unique,
+        key=lambda c: float((markets.get(c) or {}).get("day_volume_usd", 0.0)),
+        reverse=True,
+    )
+
+
 def evaluate_l2_execution(
     book: Optional[Dict[str, Any]],
     side: str,

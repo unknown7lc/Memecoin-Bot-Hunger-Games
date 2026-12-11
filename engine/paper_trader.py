@@ -34,7 +34,7 @@ from config import (
     get_env_int,
 )
 from engine.db import TournamentDB
-from engine.hyperliquid_feed import HyperliquidFeed, evaluate_l2_execution
+from engine.hyperliquid_feed import HyperliquidFeed, evaluate_l2_execution, rank_coins_by_liquidity
 from engine.indicators import evaluate_strategy_signal
 
 
@@ -68,27 +68,27 @@ class PaperTrader:
         self._lock = asyncio.Lock()
 
         preferred = list(self.bot_cfg.get("preferred_coins", []))
-        broad_coins = list(preferred)
+        universe_coins = list(preferred)
         for c in self.cfg.memecoins:
-            if c not in broad_coins:
-                broad_coins.append(c)
+            if c not in universe_coins:
+                universe_coins.append(c)
 
         self.variants: Dict[str, Dict[str, Any]] = {
             "primary": {
                 "variant": "primary",
                 "label": "SavageBlade · Live-Parity",
-                "subtitle": "Exact champion rules, $3M 24h volume gate & orderbook depth guard",
+                "subtitle": "Liquidity-ranked rotation across established memecoins ($3M 24h vol gate) & l2Book guard",
                 "min_24h_volume_usd": NEW_TOKEN_MIN_24H_VOLUME_USD,
                 "min_listing_days": NEW_TOKEN_MIN_LISTING_DAYS,
-                "coins": preferred,
+                "coins": universe_coins,
             },
             "shadow": {
                 "variant": "shadow",
                 "label": "SavageBlade · Broad-Meme Shadow",
-                "subtitle": "Parallel A/B with $750K established-meme gate across watchlist",
+                "subtitle": "Liquidity-ranked A/B benchmark ($750K established-meme gate across watchlist)",
                 "min_24h_volume_usd": self.shadow_min_vol_usd,
                 "min_listing_days": NEW_TOKEN_MIN_LISTING_DAYS,
-                "coins": broad_coins,
+                "coins": universe_coins,
             },
         }
 
@@ -472,9 +472,11 @@ class PaperTrader:
         min_vol = float(meta["min_24h_volume_usd"])
         min_days = int(meta["min_listing_days"])
         eval_count = 0
+        eligible_count = 0
         opened_coin: Optional[str] = None
 
-        for coin in meta["coins"]:
+        ranked_coins = rank_coins_by_liquidity(self.feed.markets, meta["coins"])
+        for coin in ranked_coins:
             if coin in open_coins:
                 continue
             market = self.feed.markets.get(coin)
@@ -484,6 +486,8 @@ class PaperTrader:
             age_days = int(market.get("listing_age_days", 30))
             day_vol = float(market.get("day_volume_usd", 0.0))
             variant_is_new = age_days < min_days or day_vol < min_vol
+            if not variant_is_new:
+                eligible_count += 1
             variant_market = {**market, "is_new_token": variant_is_new}
 
             c1 = self.feed.candles_1m.get(coin, [])
@@ -671,6 +675,15 @@ class PaperTrader:
                     "UPDATE paper_accounts SET signals_evaluated = signals_evaluated + ? WHERE variant = ?",
                     (eval_count, variant),
                 )
+            if eligible_count == 0 and not opened_coin:
+                self._log_guard_throttled(
+                    variant,
+                    "LIQUIDITY_GATE",
+                    "ALL",
+                    "No watchlist perpetuals currently meet institutional liquidity thresholds; standing by",
+                    now,
+                    min_interval_sec=3600.0,
+                )
         return opened_coin
 
     def _recompute_account(self, variant: str, now: float, record_history: bool = False) -> None:
@@ -737,7 +750,7 @@ class PaperTrader:
         for meta in self.variants.values():
             min_vol = float(meta["min_24h_volume_usd"])
             min_days = int(meta["min_listing_days"])
-            for coin in meta["coins"]:
+            for coin in rank_coins_by_liquidity(self.feed.markets, meta["coins"]):
                 if coin in coins_to_book:
                     continue
                 market = self.feed.markets.get(coin)

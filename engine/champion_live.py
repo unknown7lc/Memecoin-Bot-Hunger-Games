@@ -46,7 +46,7 @@ from config import (  # noqa: E402
     get_env_int,
 )
 from engine.db import TournamentDB  # noqa: E402
-from engine.hyperliquid_feed import HyperliquidFeed, evaluate_l2_execution  # noqa: E402
+from engine.hyperliquid_feed import HyperliquidFeed, evaluate_l2_execution, rank_coins_by_liquidity  # noqa: E402
 from engine.indicators import evaluate_strategy_signal  # noqa: E402
 from engine.telegram_notifier import TelegramNotifier  # noqa: E402
 
@@ -613,7 +613,11 @@ class LiveChampionRunner:
                 return
 
             open_coins = {p["coin"] for p in positions}
-            for coin in self.bot_cfg.get("preferred_coins", []):
+            candidate_coins = rank_coins_by_liquidity(
+                self.feed.markets,
+                list(self.bot_cfg.get("preferred_coins", [])) + list(self.cfg.memecoins),
+            )
+            for coin in candidate_coins:
                 if coin in open_coins:
                     continue
                 market = self.feed.markets.get(coin)

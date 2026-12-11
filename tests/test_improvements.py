@@ -88,8 +88,8 @@ def test_paper_trader_primary_vs_shadow_and_persistence(tmp_path):
     now = 1_800_000_000.0
 
     # MELANIA has $1.2M volume (below primary $3M gate, above shadow $750K gate) and >21d age
-    # DOGE has $20M volume (not in primary preferred_coins, IS in shadow watchlist)
-    feed.active_coins = ["MELANIA", "DOGE"]
+    # Wait: first verify market-wide freeze (< $3M on all coins): Primary stands by, Shadow enters MELANIA ($1.2M >= $750K)
+    feed.active_coins = ["MELANIA", "USELESS"]
     feed.markets = {
         "MELANIA": {
             "coin": "MELANIA",
@@ -103,40 +103,63 @@ def test_paper_trader_primary_vs_shadow_and_persistence(tmp_path):
             "change_15m_pct": 1.5,
             "updated_at": now,
         },
-        "DOGE": {
-            "coin": "DOGE",
-            "mark_px": 0.2,
-            "day_volume_usd": 20_000_000.0,
+        "USELESS": {
+            "coin": "USELESS",
+            "mark_px": 0.5,
+            "day_volume_usd": 800_000.0,
             "funding_rate": 0.0,
-            "max_leverage": 10,
+            "max_leverage": 3,
             "sz_decimals": 0,
-            "listing_age_days": 365,
-            "is_new_token": False,
+            "listing_age_days": 60,
+            "is_new_token": True,
             "change_15m_pct": 1.5,
             "updated_at": now,
         },
     }
     feed.candles_1m = {
         "MELANIA": _make_ema_cross_candles(1.0, count=90, bull_cross=True),
-        "DOGE": _make_ema_cross_candles(0.2, count=90, bull_cross=True),
+        "USELESS": _make_ema_cross_candles(0.5, count=90, bull_cross=True),
     }
     feed.candles_5m = dict(feed.candles_1m)
 
     books = {
         "MELANIA": _make_l2_book(1.0, spread_bps=6.0, level_usd=5000.0),
-        "DOGE": _make_l2_book(0.2, spread_bps=6.0, level_usd=5000.0),
+        "USELESS": _make_l2_book(0.5, spread_bps=6.0, level_usd=5000.0),
     }
 
     trader = PaperTrader(db, feed, champ_cfg, cfg)
     trader.step_sync(now=now, books_by_coin=books)
     snap = trader.get_snapshot()
 
-    # Primary skips MELANIA ($1.2M < $3M) and doesn't trade DOGE; Shadow opens MELANIA ($1.2M >= $750K)!
+    # Primary stays idle with a clear LIQUIDITY_GATE event; Shadow picks highest-volume eligible coin (MELANIA $1.2M > USELESS $800K)!
     assert len(snap["variants"]["primary"]["open_positions"]) == 0
+    assert any(e["event_type"] == "LIQUIDITY_GATE" for e in snap["variants"]["primary"]["recent_events"])
     assert len(snap["variants"]["shadow"]["open_positions"]) == 1
     assert snap["variants"]["shadow"]["open_positions"][0]["coin"] == "MELANIA"
     assert snap["variants"]["shadow"]["total_fees_usd"] > 0
     assert snap["variants"]["shadow"]["total_slippage_usd"] > 0
+
+    # Once a liquid watchlist perp (DOGE $20M) clears $3M, Primary rotates into it automatically sorted by liquidity!
+    feed.active_coins.append("DOGE")
+    feed.markets["DOGE"] = {
+        "coin": "DOGE",
+        "mark_px": 0.2,
+        "day_volume_usd": 20_000_000.0,
+        "funding_rate": 0.0,
+        "max_leverage": 10,
+        "sz_decimals": 0,
+        "listing_age_days": 365,
+        "is_new_token": False,
+        "change_15m_pct": 1.5,
+        "updated_at": now,
+    }
+    feed.candles_1m["DOGE"] = _make_ema_cross_candles(0.2, count=90, bull_cross=True)
+    feed.candles_5m["DOGE"] = feed.candles_1m["DOGE"]
+    books["DOGE"] = _make_l2_book(0.2, spread_bps=6.0, level_usd=5000.0)
+    trader.step_sync(now=now + 1.0, books_by_coin=books)
+    snap_rot = trader.get_snapshot()
+    assert len(snap_rot["variants"]["primary"]["open_positions"]) == 1
+    assert snap_rot["variants"]["primary"]["open_positions"][0]["coin"] == "DOGE"
 
     # Verify persistence across new DB + PaperTrader instance
     db.close()
