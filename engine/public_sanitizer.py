@@ -9,6 +9,9 @@ PUBLIC_EXIT_REASONS = {
     "TAKE_PROFIT",
     "STOP_LOSS",
     "TRAILING_STOP",
+    "BREAKEVEN_STOP",
+    "TIME_STOP",
+    "REGIME_EXIT",
     "LIQUIDATED",
     "ROUND_END_SETTLEMENT",
     "DRAWDOWN_BREAKER",
@@ -28,10 +31,18 @@ def sanitize_trade_reason(reason: Any) -> str:
 
 def sanitize_position(pos: Dict[str, Any]) -> Dict[str, Any]:
     out = dict(pos)
-    out.pop("stop_loss_price", None)
-    out.pop("take_profit_price", None)
-    out.pop("trailing_stop_pct", None)
-    out.pop("peak_price", None)
+    for secret_key in (
+        "stop_loss_price",
+        "take_profit_price",
+        "trailing_stop_pct",
+        "peak_price",
+        "breakeven_trigger_pct",
+        "breakeven_lock_pct",
+        "trail_activate_pct",
+        "time_stop_minutes",
+        "atr_pct",
+    ):
+        out.pop(secret_key, None)
     out["protected"] = True
     return out
 
@@ -61,13 +72,9 @@ def sanitize_paper_snapshot(paper: Dict[str, Any]) -> Dict[str, Any]:
         return paper
     out = copy.deepcopy(paper)
     public_meta = {
-        "primary": {
-            "label": "SavageBlade · Flagship Live-Parity",
-            "subtitle": "Strict institutional liquidity filter, orderbook depth guard & sub-second WebSocket risk engine",
-        },
-        "shadow": {
-            "label": "SavageBlade · Shadow Benchmark",
-            "subtitle": "Parallel A/B forward-test across broader established meme perpetuals",
+        "max": {
+            "label": "Max · Multi-Regime Ensemble",
+            "subtitle": "24/7 Hyperliquid perpetuals engine with multi-timeframe regime alignment, dynamic leverage & orderbook depth guard",
         },
     }
     variants = out.get("variants") or {}

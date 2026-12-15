@@ -30,6 +30,7 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from config import (  # noqa: E402
+    BLACKLISTED_COINS,
     BOTS_JSON_PATH,
     DB_PATH,
     DEFAULT_DAILY_COOLDOWN_MIN,
@@ -37,7 +38,9 @@ from config import (  # noqa: E402
     DEFAULT_MAX_SLIPPAGE_BPS,
     DEFAULT_MAX_SPREAD_BPS,
     LIVE_STATE_PATH,
+    MAX_MIN_24H_VOLUME_USD,
     MIN_ORDER_NOTIONAL_USD,
+    NEW_TOKEN_MIN_LISTING_DAYS,
     NEW_TOKEN_SIZE_MULTIPLIER,
     NEW_TOKEN_TRAIL_MULTIPLIER,
     RESTORE_SNAPSHOT_PATH,
@@ -47,7 +50,8 @@ from config import (  # noqa: E402
 )
 from engine.db import TournamentDB  # noqa: E402
 from engine.hyperliquid_feed import HyperliquidFeed, evaluate_l2_execution, rank_coins_by_liquidity  # noqa: E402
-from engine.indicators import evaluate_strategy_signal  # noqa: E402
+from engine.indicators import evaluate_max_setup, evaluate_strategy_signal  # noqa: E402
+from engine.paper_trader import build_max_bot_config  # noqa: E402
 from engine.telegram_notifier import TelegramNotifier  # noqa: E402
 
 
@@ -85,43 +89,34 @@ def load_champion_config(
     snapshot_path: Path = RESTORE_SNAPSHOT_PATH,
     bot_id: Optional[int] = None,
 ) -> Dict[str, Any]:
-    target_id = bot_id
+    if bot_id is None or int(bot_id) == 101:
+        return build_max_bot_config()
+
+    target_id = int(bot_id)
     if db_path.exists():
         db = TournamentDB(db_path)
         try:
-            if target_id is None:
-                st = db.conn.execute("SELECT champion_bot_id FROM tournament_state WHERE id = 1").fetchone()
-                if st and st["champion_bot_id"]:
-                    target_id = int(st["champion_bot_id"])
-            if target_id is not None:
-                row = db.conn.execute("SELECT config_json FROM bots WHERE id = ?", (target_id,)).fetchone()
-                if row:
-                    cfg_data = json.loads(row["config_json"])
-                    if cfg_data:
-                        return cfg_data
+            row = db.conn.execute("SELECT config_json FROM bots WHERE id = ?", (target_id,)).fetchone()
+            if row:
+                cfg_data = json.loads(row["config_json"])
+                if cfg_data:
+                    return cfg_data
         finally:
             db.close()
 
     if snapshot_path.exists():
         try:
             snap = json.loads(snapshot_path.read_text(encoding="utf-8"))
-            if target_id is None and snap.get("tournament", {}).get("champion_bot_id"):
-                target_id = int(snap["tournament"]["champion_bot_id"])
             for b in snap.get("bots_detail") or snap.get("bots") or []:
-                if target_id is not None and int(b["id"]) == target_id and b.get("config"):
+                if int(b["id"]) == target_id and b.get("config"):
                     return b["config"]
         except Exception:
             pass
 
     if bots_path.exists():
         bots = json.loads(bots_path.read_text(encoding="utf-8"))
-        if target_id is not None:
-            for b in bots:
-                if int(b["id"]) == int(target_id):
-                    return b
-        # Default to SavageBlade (#67) if present, else first bot
         for b in bots:
-            if b.get("name") == "SavageBlade":
+            if int(b["id"]) == target_id:
                 return b
         return bots[0]
     raise FileNotFoundError("No champion bot found in tournament.db, restore_snapshot.json, or engine/bots.json.")
@@ -153,8 +148,13 @@ class LiveChampionRunner:
         self.daily_cooldown_sec = get_env_int("DAILY_COOLDOWN_MIN", DEFAULT_DAILY_COOLDOWN_MIN) * 60
         self.heartbeat_enabled = os.getenv("LIVE_HEARTBEAT_ENABLED", "false").lower() == "true"
 
+        self.max_min_vol_usd = get_env_float(
+            "MAX_MIN_24H_VOLUME_USD",
+            get_env_float("SHADOW_MIN_24H_VOLUME_USD", MAX_MIN_24H_VOLUME_USD),
+        )
         self.kill_switch_triggered = False
         self._last_trade_ts = 0.0
+        self._coin_cooldown_until: Dict[str, float] = {}
         self._last_heartbeat_ts = time.time()
         self._info: Any = None
         self._exchange: Any = None
@@ -261,12 +261,28 @@ class LiveChampionRunner:
         leverage: int,
         is_new_token: bool,
         now: float,
+        setup: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
-        sl_pct = float(self.bot_cfg.get("stop_loss_pct", 4.36)) / 100.0
-        tp_pct = float(self.bot_cfg.get("take_profit_pct", 8.28)) / 100.0
-        trail_pct = float(self.bot_cfg.get("trailing_stop_pct", 2.62)) * (
-            NEW_TOKEN_TRAIL_MULTIPLIER if is_new_token else 1.0
-        )
+        is_max = self.bot_cfg.get("archetype") == "max_ensemble"
+        if setup:
+            sl_pct = float(setup["sl_pct"]) / 100.0
+            tp_pct = float(setup["tp_pct"]) / 100.0
+            trail_pct = float(setup["trail_pct"])
+            be_trig = float(setup.get("breakeven_trigger_pct", 1.8))
+            be_lock = float(setup.get("breakeven_lock_pct", 0.55))
+            trail_act = float(setup.get("trail_activate_pct", 2.8))
+            time_stop_min = int(setup.get("time_stop_minutes", 240))
+        else:
+            sl_pct = float(self.bot_cfg.get("stop_loss_pct", 2.5)) / 100.0
+            tp_pct = float(self.bot_cfg.get("take_profit_pct", 7.5)) / 100.0
+            trail_pct = float(self.bot_cfg.get("trailing_stop_pct", 2.0)) * (
+                NEW_TOKEN_TRAIL_MULTIPLIER if is_new_token else 1.0
+            )
+            be_trig = 1.8 if is_max else 999.0
+            be_lock = 0.55 if is_max else 0.0
+            trail_act = 2.8 if is_max else 0.4
+            time_stop_min = int(self.bot_cfg.get("params", {}).get("time_stop_minutes", 240)) if is_max else 0
+
         if side == "LONG":
             sl_px = entry_px * (1.0 - sl_pct)
             tp_px = entry_px * (1.0 + tp_pct)
@@ -284,6 +300,12 @@ class LiveChampionRunner:
             "stop_loss_price": sl_px,
             "take_profit_price": tp_px,
             "trailing_stop_pct": trail_pct,
+            "breakeven_trigger_pct": be_trig,
+            "breakeven_lock_pct": be_lock,
+            "trail_activate_pct": trail_act,
+            "breakeven_armed": False,
+            "trail_armed": False,
+            "time_stop_minutes": time_stop_min,
             "peak_price": entry_px,
             "is_new_token": is_new_token,
             "opened_at": now,
@@ -486,7 +508,7 @@ class LiveChampionRunner:
         return True
 
     async def evaluate_open_exits(self, now: Optional[float] = None, equity_usd: Optional[float] = None) -> List[str]:
-        """Check SL / TP / Trailing-Stop on tracked live positions using latest mark prices."""
+        """Check TP / Breakeven / Delayed Trail / SL / Time-Stop on tracked live positions."""
         now = now or time.time()
         closed_coins: List[str] = []
         if not self.tracked_positions:
@@ -494,6 +516,8 @@ class LiveChampionRunner:
 
         if equity_usd is None:
             equity_usd = self.daily_start_equity_usd or self.cfg.initial_capital_usd
+        coin_cd_sec = float(self.bot_cfg.get("params", {}).get("coin_cooldown_sec", 2700))
+        is_max = self.bot_cfg.get("archetype") == "max_ensemble"
 
         for coin in list(self.tracked_positions.keys()):
             rec = self.tracked_positions.get(coin)
@@ -508,33 +532,73 @@ class LiveChampionRunner:
             sl_px = float(rec["stop_loss_price"])
             tp_px = float(rec["take_profit_price"])
             trail_pct = float(rec["trailing_stop_pct"]) / 100.0
+            be_trig = float(rec.get("breakeven_trigger_pct", 1.8 if is_max else 999.0))
+            be_lock = float(rec.get("breakeven_lock_pct", 0.55 if is_max else 0.0))
+            trail_act = float(rec.get("trail_activate_pct", 2.8 if is_max else 0.4))
+            time_stop_min = float(rec.get("time_stop_minutes", 240 if is_max else 0))
+
             peak_px = (
                 max(float(rec["peak_price"]), mark_px)
                 if side == "LONG"
                 else min(float(rec["peak_price"]), mark_px)
             )
             rec["peak_price"] = peak_px
+            peak_gain_pct = (
+                ((peak_px - entry_px) / max(1e-9, entry_px)) * 100.0
+                if side == "LONG"
+                else ((entry_px - peak_px) / max(1e-9, entry_px)) * 100.0
+            )
+            if peak_gain_pct >= be_trig:
+                rec["breakeven_armed"] = True
+            if peak_gain_pct >= trail_act:
+                rec["trail_armed"] = True
+            be_armed = bool(rec.get("breakeven_armed", False))
+            trail_armed = bool(rec.get("trail_armed", False))
 
             close_reason: Optional[str] = None
             if side == "LONG":
-                trail_stop_px = peak_px * (1.0 - trail_pct)
+                be_stop_px = entry_px * (1.0 + be_lock / 100.0)
+                eff_sl = sl_px
+                if be_armed:
+                    eff_sl = max(eff_sl, be_stop_px)
+                if trail_armed:
+                    eff_sl = max(eff_sl, peak_px * (1.0 - trail_pct))
                 if mark_px >= tp_px:
                     close_reason = "TAKE_PROFIT"
-                elif mark_px <= sl_px:
-                    close_reason = "STOP_LOSS"
-                elif peak_px > entry_px * 1.004 and mark_px <= trail_stop_px:
-                    close_reason = "TRAILING_STOP"
+                elif mark_px <= eff_sl:
+                    if trail_armed and (not is_max or eff_sl > be_stop_px + 1e-12):
+                        close_reason = "TRAILING_STOP"
+                    elif be_armed and eff_sl >= be_stop_px - 1e-12:
+                        close_reason = "BREAKEVEN_STOP"
+                    else:
+                        close_reason = "STOP_LOSS"
             else:
-                trail_stop_px = peak_px * (1.0 + trail_pct)
+                be_stop_px = entry_px * (1.0 - be_lock / 100.0)
+                eff_sl = sl_px
+                if be_armed:
+                    eff_sl = min(eff_sl, be_stop_px)
+                if trail_armed:
+                    eff_sl = min(eff_sl, peak_px * (1.0 + trail_pct))
                 if mark_px <= tp_px:
                     close_reason = "TAKE_PROFIT"
-                elif mark_px >= sl_px:
-                    close_reason = "STOP_LOSS"
-                elif peak_px < entry_px * 0.996 and mark_px >= trail_stop_px:
-                    close_reason = "TRAILING_STOP"
+                elif mark_px >= eff_sl:
+                    if trail_armed and (not is_max or eff_sl < be_stop_px - 1e-12):
+                        close_reason = "TRAILING_STOP"
+                    elif be_armed and eff_sl <= be_stop_px + 1e-12:
+                        close_reason = "BREAKEVEN_STOP"
+                    else:
+                        close_reason = "STOP_LOSS"
+
+            if not close_reason and time_stop_min > 0:
+                hold_min = (now - float(rec["opened_at"])) / 60.0
+                move_pct = abs((mark_px - entry_px) / max(1e-9, entry_px)) * 100.0
+                if hold_min >= time_stop_min and move_pct < 0.6:
+                    close_reason = "TIME_STOP"
 
             if close_reason:
                 if await self._execute_close(coin, close_reason, equity_usd, now):
+                    if close_reason in ("STOP_LOSS", "TIME_STOP"):
+                        self._coin_cooldown_until[coin] = now + coin_cd_sec
                     closed_coins.append(coin)
         self._save_local_state()
         return closed_coins
@@ -617,38 +681,90 @@ class LiveChampionRunner:
                 self.feed.markets,
                 list(self.bot_cfg.get("preferred_coins", [])) + list(self.cfg.memecoins),
             )
+            is_max = self.bot_cfg.get("archetype") == "max_ensemble"
+            scored_candidates: List[Dict[str, Any]] = []
             for coin in candidate_coins:
-                if coin in open_coins:
+                if coin in BLACKLISTED_COINS or coin in open_coins:
+                    continue
+                if now < self._coin_cooldown_until.get(coin, 0.0):
                     continue
                 market = self.feed.markets.get(coin)
                 if not market:
                     continue
-                side, reason = evaluate_strategy_signal(
-                    self.bot_cfg,
-                    self.feed.candles_1m.get(coin, []),
-                    self.feed.candles_5m.get(coin, []),
-                    market,
-                )
-                if not side:
-                    continue
+                c1 = self.feed.candles_1m.get(coin, [])
+                c5 = self.feed.candles_5m.get(coin, [])
+                c15 = self.feed.candles_15m.get(coin, [])
+                c1h = self.feed.candles_1h.get(coin, [])
 
-                is_new = bool(market.get("is_new_token", False))
+                if is_max:
+                    if int(market.get("listing_age_days", 30)) < NEW_TOKEN_MIN_LISTING_DAYS:
+                        continue
+                    if float(market.get("day_volume_usd", 0.0)) < self.max_min_vol_usd:
+                        continue
+                    setup = evaluate_max_setup(c1, c5, c15, c1h, {**market, "is_new_token": False}, self.bot_cfg)
+                    if setup:
+                        scored_candidates.append({"coin": coin, "market": market, "setup": setup})
+                else:
+                    side, reason = evaluate_strategy_signal(self.bot_cfg, c1, c5, market, candles_15m=c15, candles_1h=c1h)
+                    if side:
+                        scored_candidates.append(
+                            {
+                                "coin": coin,
+                                "market": market,
+                                "setup": {
+                                    "coin": coin,
+                                    "side": side,
+                                    "reason": reason,
+                                    "total_score": float(market.get("day_volume_usd", 0.0)),
+                                    "recommended_leverage": int(self.bot_cfg.get("preferred_leverage", 5)),
+                                    "risk_budget_pct": 0.0,
+                                    "sl_pct": float(self.bot_cfg.get("stop_loss_pct", 4.36)),
+                                    "tp_pct": float(self.bot_cfg.get("take_profit_pct", 8.28)),
+                                    "trail_pct": float(self.bot_cfg.get("trailing_stop_pct", 2.62)),
+                                },
+                            }
+                        )
+
+            scored_candidates.sort(key=lambda item: float(item["setup"]["total_score"]), reverse=True)
+            for item in scored_candidates:
+                coin = item["coin"]
+                market = item["market"]
+                setup = item["setup"]
+                side = str(setup["side"])
+                reason = str(setup["reason"])
+
+                is_new = False if is_max else bool(market.get("is_new_token", False))
                 max_lev = int(market.get("max_leverage", 5))
-                eff_lev = max(1, min(int(self.bot_cfg["preferred_leverage"]), max_lev))
-                margin = equity_usd * (float(self.bot_cfg["position_size_pct"]) / 100.0)
-                if is_new:
-                    margin *= NEW_TOKEN_SIZE_MULTIPLIER
-                notional = margin * eff_lev
-                if notional < MIN_ORDER_NOTIONAL_USD:
-                    if self.bot_cfg.get("auto_scale_min_notional", True) and not is_new:
+                eff_lev = max(1, min(int(setup["recommended_leverage"]), max_lev))
+                if is_max:
+                    sl_pct = float(setup["sl_pct"])
+                    risk_usd = equity_usd * (float(setup["risk_budget_pct"]) / 100.0)
+                    notional = risk_usd / max(0.005, sl_pct / 100.0)
+                    margin = min(equity_usd * 0.60, notional / eff_lev)
+                    notional = margin * eff_lev
+                    if notional < MIN_ORDER_NOTIONAL_USD:
                         needed = MIN_ORDER_NOTIONAL_USD / eff_lev
-                        if needed <= equity_usd * 0.85:
+                        max_sl_loss = MIN_ORDER_NOTIONAL_USD * (sl_pct / 100.0)
+                        if needed <= equity_usd * 0.75 and max_sl_loss <= equity_usd * 0.055:
                             margin = needed
-                            notional = margin * eff_lev
+                            notional = MIN_ORDER_NOTIONAL_USD
                         else:
                             continue
-                    else:
-                        continue
+                else:
+                    margin = equity_usd * (float(self.bot_cfg["position_size_pct"]) / 100.0)
+                    if is_new:
+                        margin *= NEW_TOKEN_SIZE_MULTIPLIER
+                    notional = margin * eff_lev
+                    if notional < MIN_ORDER_NOTIONAL_USD:
+                        if self.bot_cfg.get("auto_scale_min_notional", True) and not is_new:
+                            needed = MIN_ORDER_NOTIONAL_USD / eff_lev
+                            if needed <= equity_usd * 0.85:
+                                margin = needed
+                                notional = margin * eff_lev
+                            else:
+                                continue
+                        else:
+                            continue
 
                 # l2Book spread & depth slippage guard before live entry
                 book = await self.feed.fetch_l2_book(session, coin, max_age_sec=1.5)
@@ -693,7 +809,9 @@ class LiveChampionRunner:
                         print(f"[ChampionLive] market_open rejected for {coin}: {open_err}")
                         continue
 
-                rec = self._build_position_record(coin, side, mark_px, qty, margin, eff_lev, is_new, now)
+                rec = self._build_position_record(
+                    coin, side, mark_px, qty, margin, eff_lev, is_new, now, setup=(setup if is_max else None)
+                )
                 if not self.dry_run:
                     self._place_tpsl_triggers(rec)
                 self.tracked_positions[coin] = rec

@@ -1,32 +1,33 @@
-"""Stateful SavageBlade Paper Trading Engine & Shadow Comparison Lab.
+"""Stateful 'Max' 24/7 Paper Trading Engine on Hyperliquid.
 
-Runs two persistent paper-trading tracks in SQLite without altering SavageBlade's core strategy:
-1. primary: Live-Parity SavageBlade (exact preferred coins, $3M 24h volume gate, 21d age gate,
-   l2Book spread/depth guard, 0.045% taker fees, simulated/book slippage, sub-second WS exits).
-2. shadow: Broad-Meme Shadow Benchmark (same core strategy & 21d age gate, relaxed $750K
-   24h volume gate across the established meme universe for A/B comparison).
+Runs a single dedicated persistent paper-trading track ('max') in SQLite starting from ₹2,000:
+- Permanently blacklists PUMP and enforces >= $750K 24h volume + >= 21d listing age
+- Evaluates all eligible memecoins across 1m/5m/15m/1h multi-timeframe regime + 4-pillar ensemble
+- Picks the highest confluence × liquidity setup and validates Hyperliquid l2Book spread & depth
+- Uses dynamic ATR-normalized leverage, risk-capped sizing, breakeven stop lock, delayed trailing stop,
+  stagnation time-stop, per-coin post-loss cooldown, 0.045% taker fees, and 12% daily drawdown breaker.
 """
 
 from __future__ import annotations
 
 import asyncio
 import datetime
+import json
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
 import aiohttp
 
 from config import (
+    BLACKLISTED_COINS,
     DEFAULT_DAILY_COOLDOWN_MIN,
     DEFAULT_DAILY_MAX_DRAWDOWN_PCT,
     DEFAULT_MAX_SLIPPAGE_BPS,
     DEFAULT_MAX_SPREAD_BPS,
-    NEW_TOKEN_MIN_24H_VOLUME_USD,
-    NEW_TOKEN_MIN_LISTING_DAYS,
-    NEW_TOKEN_SIZE_MULTIPLIER,
-    NEW_TOKEN_TRAIL_MULTIPLIER,
+    DEFAULT_MEMECOINS,
+    MAX_MIN_24H_VOLUME_USD,
     MIN_ORDER_NOTIONAL_USD,
-    SHADOW_MIN_24H_VOLUME_USD,
+    NEW_TOKEN_MIN_LISTING_DAYS,
     SIMULATED_BASE_SLIPPAGE_BPS,
     TAKER_FEE_RATE,
     TournamentConfig,
@@ -35,58 +36,113 @@ from config import (
 )
 from engine.db import TournamentDB
 from engine.hyperliquid_feed import HyperliquidFeed, evaluate_l2_execution, rank_coins_by_liquidity
-from engine.indicators import evaluate_strategy_signal
+from engine.indicators import evaluate_max_setup, evaluate_strategy_signal
 
 
 def _utc_day(ts: float) -> str:
     return datetime.datetime.fromtimestamp(ts, tz=datetime.timezone.utc).strftime("%Y-%m-%d")
 
 
+def build_max_bot_config() -> Dict[str, Any]:
+    """Return the canonical configuration for Max."""
+    return {
+        "id": 101,
+        "name": "Max",
+        "archetype": "max_ensemble",
+        "timeframe": "1m/5m/15m/1h",
+        "direction_bias": "both",
+        "preferred_leverage": 5,
+        "position_size_pct": 40.0,
+        "auto_scale_min_notional": True,
+        "stop_loss_pct": 2.5,
+        "take_profit_pct": 7.5,
+        "trailing_stop_pct": 2.0,
+        "max_open_positions": 1,
+        "avoid_new_tokens": True,
+        "parabolic_chase_guard": True,
+        "preferred_coins": [c for c in DEFAULT_MEMECOINS if c not in BLACKLISTED_COINS],
+        "params": {
+            "cooldown_sec": 60,
+            "coin_cooldown_sec": 2700,
+            "time_stop_minutes": 240,
+            "adx_15_min": 22.0,
+            "adx_1h_min": 18.0,
+            "tier1_vol_usd": 3_000_000.0,
+            "tier1_min_conf": 54.0,
+            "tier2_min_conf": 80.0,
+        },
+    }
+
+
+def downsample_history(rows: List[Dict[str, Any]], max_points: int = 240) -> List[Dict[str, Any]]:
+    """Downsample ascending equity history while preserving first/last and local min/max peaks."""
+    n = len(rows)
+    if n <= max_points or max_points < 6:
+        return rows
+    middle = rows[1:-1]
+    buckets = max(1, (max_points - 2) // 2)
+    step = len(middle) / buckets
+    out: List[Dict[str, Any]] = [rows[0]]
+    for b in range(buckets):
+        start = int(b * step)
+        end = int((b + 1) * step) if b < buckets - 1 else len(middle)
+        chunk = middle[start:end]
+        if not chunk:
+            continue
+        min_idx = min(range(len(chunk)), key=lambda idx: float(chunk[idx]["equity_usd"]))
+        max_idx = max(range(len(chunk)), key=lambda idx: float(chunk[idx]["equity_usd"]))
+        if min_idx == max_idx:
+            out.append(chunk[min_idx])
+        elif min_idx < max_idx:
+            out.append(chunk[min_idx])
+            out.append(chunk[max_idx])
+        else:
+            out.append(chunk[max_idx])
+            out.append(chunk[min_idx])
+    out.append(rows[-1])
+    return out
+
+
 class PaperTrader:
-    """Persistent dual-track paper trader for the winning SavageBlade strategy."""
+    """Persistent 24/7 paper trading engine for Max."""
 
     def __init__(
         self,
         db: TournamentDB,
         feed: HyperliquidFeed,
-        bot_cfg: Dict[str, Any],
+        bot_cfg: Optional[Dict[str, Any]] = None,
         cfg: Optional[TournamentConfig] = None,
     ) -> None:
         self.db = db
         self.feed = feed
-        self.bot_cfg = dict(bot_cfg)
+        self.bot_cfg = dict(bot_cfg or build_max_bot_config())
         self.cfg = cfg or TournamentConfig()
         self.max_spread_bps = get_env_float("MAX_SPREAD_BPS", DEFAULT_MAX_SPREAD_BPS)
         self.max_slippage_bps = get_env_float("MAX_SLIPPAGE_BPS", DEFAULT_MAX_SLIPPAGE_BPS)
         self.daily_max_drawdown_pct = get_env_float("DAILY_MAX_DRAWDOWN_PCT", DEFAULT_DAILY_MAX_DRAWDOWN_PCT)
         self.daily_cooldown_sec = get_env_int("DAILY_COOLDOWN_MIN", DEFAULT_DAILY_COOLDOWN_MIN) * 60
-        self.shadow_min_vol_usd = get_env_float("SHADOW_MIN_24H_VOLUME_USD", SHADOW_MIN_24H_VOLUME_USD)
+        self.max_min_vol_usd = get_env_float(
+            "MAX_MIN_24H_VOLUME_USD",
+            get_env_float("SHADOW_MIN_24H_VOLUME_USD", MAX_MIN_24H_VOLUME_USD),
+        )
         self._last_trade_ts: Dict[str, float] = {}
+        self._coin_cooldown_until: Dict[str, float] = {}
         self._last_pos_write_ts: Dict[int, float] = {}
         self._last_history_ts: Dict[str, float] = {}
         self._last_guard_log_ts: Dict[str, float] = {}
         self._lock = asyncio.Lock()
 
-        preferred = list(self.bot_cfg.get("preferred_coins", []))
-        universe_coins = list(preferred)
-        for c in self.cfg.memecoins:
-            if c not in universe_coins:
+        universe_coins: List[str] = []
+        for c in list(self.bot_cfg.get("preferred_coins", [])) + list(self.cfg.memecoins):
+            if c and c not in BLACKLISTED_COINS and c not in universe_coins:
                 universe_coins.append(c)
 
         self.variants: Dict[str, Dict[str, Any]] = {
-            "primary": {
-                "variant": "primary",
-                "label": "SavageBlade · Live-Parity",
-                "subtitle": "Liquidity-ranked rotation across established memecoins ($3M 24h vol gate) & l2Book guard",
-                "min_24h_volume_usd": NEW_TOKEN_MIN_24H_VOLUME_USD,
-                "min_listing_days": NEW_TOKEN_MIN_LISTING_DAYS,
-                "coins": universe_coins,
-            },
-            "shadow": {
-                "variant": "shadow",
-                "label": "SavageBlade · Broad-Meme Shadow",
-                "subtitle": "Liquidity-ranked A/B benchmark ($750K established-meme gate across watchlist)",
-                "min_24h_volume_usd": self.shadow_min_vol_usd,
+            "max": {
+                "variant": "max",
+                "label": "Max · Multi-Regime Ensemble",
+                "subtitle": "24/7 Hyperliquid perpetuals engine with multi-timeframe regime alignment, dynamic leverage & orderbook depth guard",
+                "min_24h_volume_usd": self.max_min_vol_usd,
                 "min_listing_days": NEW_TOKEN_MIN_LISTING_DAYS,
                 "coins": universe_coins,
             },
@@ -97,6 +153,19 @@ class PaperTrader:
         init_usd = self.cfg.initial_capital_usd
         day_str = _utc_day(now)
         with self.db.conn:
+            # Automatically archive & clear legacy SavageBlade ('primary'/'shadow') rows on first deploy
+            legacy_accounts = self.db.conn.execute(
+                "SELECT * FROM paper_accounts WHERE variant IN ('primary', 'shadow')"
+            ).fetchall()
+            if legacy_accounts:
+                for la in legacy_accounts:
+                    self.db.conn.execute(
+                        "INSERT INTO paper_legacy_archive (variant, bot_name, summary_json, archived_at) VALUES (?, ?, ?, ?)",
+                        (la["variant"], la["bot_name"], json.dumps(dict(la)), now),
+                    )
+                for tbl in ("paper_positions", "paper_trades", "paper_equity_history", "paper_events", "paper_accounts"):
+                    self.db.conn.execute(f"DELETE FROM {tbl} WHERE variant IN ('primary', 'shadow')")
+
             for key, meta in self.variants.items():
                 existing = self.db.conn.execute(
                     "SELECT variant FROM paper_accounts WHERE variant = ?", (key,)
@@ -117,8 +186,8 @@ class PaperTrader:
                         key,
                         meta["label"],
                         meta["subtitle"],
-                        int(self.bot_cfg.get("id", 67)),
-                        str(self.bot_cfg.get("name", "SavageBlade")),
+                        int(self.bot_cfg.get("id", 101)),
+                        str(self.bot_cfg.get("name", "Max")),
                         init_usd,
                         self.cfg.usd_inr_rate,
                         init_usd,
@@ -137,7 +206,7 @@ class PaperTrader:
                     key,
                     "ENGINE_INIT",
                     None,
-                    f"Paper ledger initialized with ₹{self.cfg.initial_capital_inr:,.0f} (${init_usd:.2f} USDC)",
+                    f"Max 24/7 paper ledger initialized with ₹{self.cfg.initial_capital_inr:,.0f} (${init_usd:.2f} USDC)",
                     now,
                 )
 
@@ -247,6 +316,7 @@ class PaperTrader:
         book: Optional[Dict[str, Any]],
     ) -> Tuple[float, float]:
         exit_side = "SHORT" if side == "LONG" else "LONG"
+        slip_bps = SIMULATED_BASE_SLIPPAGE_BPS
         if book:
             check = evaluate_l2_execution(
                 book,
@@ -255,9 +325,13 @@ class PaperTrader:
                 max_spread_bps=max(self.max_spread_bps * 4.0, 150.0),
                 max_slippage_bps=max(self.max_slippage_bps * 4.0, 200.0),
             )
-            if check.get("vwap_px"):
-                return float(check["vwap_px"]), float(check["slippage_bps"])
-        slip_bps = SIMULATED_BASE_SLIPPAGE_BPS
+            book_mid = float(check.get("mid_px") or 0.0)
+            if check.get("vwap_px") and book_mid > 0.0:
+                drift_frac = abs(book_mid - mark_px) / max(1e-9, mark_px)
+                if drift_frac <= 0.0015:
+                    return float(check["vwap_px"]), float(check["slippage_bps"])
+                # Cached l2Book is stale relative to live allMids mark_px: preserve book slippage bps anchored to mark_px
+                slip_bps = float(check["slippage_bps"])
         slip_frac = slip_bps / 10_000.0
         fill_px = mark_px * (1.0 - slip_frac) if side == "LONG" else mark_px * (1.0 + slip_frac)
         return fill_px, slip_bps
@@ -268,11 +342,12 @@ class PaperTrader:
         books_by_coin: Optional[Dict[str, Any]] = None,
         persist_marks: bool = True,
     ) -> int:
-        """Evaluate all open paper positions for liquidation, SL, TP, or trailing stop. Returns exits count."""
+        """Evaluate all open paper positions for liquidation, TP, BE stop, delayed trail, SL, or time-stop."""
         now = now or time.time()
         positions = self.db.conn.execute("SELECT * FROM paper_positions").fetchall()
         exits = 0
         touched_variants: set[str] = set()
+        coin_cd_sec = float(self.bot_cfg.get("params", {}).get("coin_cooldown_sec", 2700))
 
         for pos in positions:
             coin = pos["coin"]
@@ -287,6 +362,12 @@ class PaperTrader:
             sl_px = float(pos["stop_loss_price"])
             tp_px = float(pos["take_profit_price"])
             trail_pct = float(pos["trailing_stop_pct"]) / 100.0
+            be_trig_pct = float(pos["breakeven_trigger_pct"] if "breakeven_trigger_pct" in pos.keys() else 1.8)
+            be_lock_pct = float(pos["breakeven_lock_pct"] if "breakeven_lock_pct" in pos.keys() else 0.55)
+            trail_act_pct = float(pos["trail_activate_pct"] if "trail_activate_pct" in pos.keys() else 2.8)
+            be_armed = bool(pos["breakeven_armed"] if "breakeven_armed" in pos.keys() else 0)
+            trail_armed = bool(pos["trail_armed"] if "trail_armed" in pos.keys() else 0)
+            time_stop_min = float(pos["time_stop_minutes"] if "time_stop_minutes" in pos.keys() else 240)
 
             upnl = (mark_px - entry_px) * qty if side == "LONG" else (entry_px - mark_px) * qty
             peak_px = max(float(pos["peak_price"]), mark_px) if side == "LONG" else min(float(pos["peak_price"]), mark_px)
@@ -294,42 +375,91 @@ class PaperTrader:
             liquidated = (side == "LONG" and mark_px <= liq_px) or (side == "SHORT" and mark_px >= liq_px)
             if liquidated:
                 self._close_position(pos, mark_px, "LIQUIDATED", "LIQUIDATED", now, liquidated=True)
+                self._coin_cooldown_until[f"{pos['variant']}:{coin}"] = now + coin_cd_sec
                 exits += 1
                 touched_variants.add(pos["variant"])
                 continue
 
+            peak_gain_pct = (
+                ((peak_px - entry_px) / max(1e-9, entry_px)) * 100.0
+                if side == "LONG"
+                else ((entry_px - peak_px) / max(1e-9, entry_px)) * 100.0
+            )
+            newly_armed = False
+            if not be_armed and peak_gain_pct >= be_trig_pct:
+                be_armed = True
+                newly_armed = True
+            if not trail_armed and peak_gain_pct >= trail_act_pct:
+                trail_armed = True
+                newly_armed = True
+
             close_reason: Optional[str] = None
             if side == "LONG":
-                trail_stop_px = peak_px * (1.0 - trail_pct)
+                be_stop_px = entry_px * (1.0 + be_lock_pct / 100.0)
+                eff_sl = sl_px
+                if be_armed:
+                    eff_sl = max(eff_sl, be_stop_px)
+                if trail_armed:
+                    eff_sl = max(eff_sl, peak_px * (1.0 - trail_pct))
+
                 if mark_px >= tp_px:
                     close_reason = "TAKE_PROFIT"
-                elif mark_px <= sl_px:
-                    close_reason = "STOP_LOSS"
-                elif peak_px > entry_px * 1.004 and mark_px <= trail_stop_px:
-                    close_reason = "TRAILING_STOP"
+                elif mark_px <= eff_sl:
+                    if trail_armed and eff_sl > be_stop_px + 1e-12:
+                        close_reason = "TRAILING_STOP"
+                    elif be_armed and eff_sl >= be_stop_px - 1e-12:
+                        close_reason = "BREAKEVEN_STOP"
+                    else:
+                        close_reason = "STOP_LOSS"
+                else:
+                    hold_min = (now - float(pos["opened_at"])) / 60.0
+                    move_pct = abs((mark_px - entry_px) / max(1e-9, entry_px)) * 100.0
+                    if time_stop_min > 0 and hold_min >= time_stop_min and move_pct < 0.6:
+                        close_reason = "TIME_STOP"
             else:
-                trail_stop_px = peak_px * (1.0 + trail_pct)
+                be_stop_px = entry_px * (1.0 - be_lock_pct / 100.0)
+                eff_sl = sl_px
+                if be_armed:
+                    eff_sl = min(eff_sl, be_stop_px)
+                if trail_armed:
+                    eff_sl = min(eff_sl, peak_px * (1.0 + trail_pct))
+
                 if mark_px <= tp_px:
                     close_reason = "TAKE_PROFIT"
-                elif mark_px >= sl_px:
-                    close_reason = "STOP_LOSS"
-                elif peak_px < entry_px * 0.996 and mark_px >= trail_stop_px:
-                    close_reason = "TRAILING_STOP"
+                elif mark_px >= eff_sl:
+                    if trail_armed and eff_sl < be_stop_px - 1e-12:
+                        close_reason = "TRAILING_STOP"
+                    elif be_armed and eff_sl <= be_stop_px + 1e-12:
+                        close_reason = "BREAKEVEN_STOP"
+                    else:
+                        close_reason = "STOP_LOSS"
+                else:
+                    hold_min = (now - float(pos["opened_at"])) / 60.0
+                    move_pct = abs((entry_px - mark_px) / max(1e-9, entry_px)) * 100.0
+                    if time_stop_min > 0 and hold_min >= time_stop_min and move_pct < 0.6:
+                        close_reason = "TIME_STOP"
 
             if close_reason:
                 book = (books_by_coin or {}).get(coin) or self.feed.l2_books.get(coin)
                 self._close_position(pos, mark_px, "CLOSE", close_reason, now, liquidated=False, book=book)
+                if close_reason in ("STOP_LOSS", "TIME_STOP"):
+                    self._coin_cooldown_until[f"{pos['variant']}:{coin}"] = now + coin_cd_sec
                 exits += 1
                 touched_variants.add(pos["variant"])
             else:
                 prev_mark = float(pos["mark_price"])
                 move_frac = abs(mark_px - prev_mark) / max(1e-9, prev_mark)
                 last_w = self._last_pos_write_ts.get(int(pos["id"]), 0.0)
-                if persist_marks or move_frac >= 0.0005 or (now - last_w) >= 2.0:
+                if persist_marks or newly_armed or move_frac >= 0.0005 or (now - last_w) >= 2.0:
                     with self.db.conn:
                         self.db.conn.execute(
-                            "UPDATE paper_positions SET mark_price = ?, peak_price = ?, unrealized_pnl_usd = ? WHERE id = ?",
-                            (mark_px, peak_px, upnl, pos["id"]),
+                            """
+                            UPDATE paper_positions SET
+                                mark_price = ?, peak_price = ?, unrealized_pnl_usd = ?,
+                                breakeven_armed = ?, trail_armed = ?
+                            WHERE id = ?
+                            """,
+                            (mark_px, peak_px, upnl, 1 if be_armed else 0, 1 if trail_armed else 0, pos["id"]),
                         )
                     self._last_pos_write_ts[int(pos["id"])] = now
                     touched_variants.add(pos["variant"])
@@ -439,9 +569,80 @@ class PaperTrader:
                 variant,
                 "POSITION_CLOSE" if not liquidated else "LIQUIDATION",
                 pos["coin"],
-                f"Closed {pos['leverage']}x {side} {pos['coin']} ({reason}) | Net {net_pnl:+.2f} USDC | Slip {slip_bps:.1f}bps",
+                f"Closed {pos['leverage']}x {side} {pos['coin']} ({reason}) | Net {rt_net_pnl:+.2f} USDC | Slip {slip_bps:.1f}bps",
                 now,
             )
+
+    def _score_eligible_candidates(
+        self,
+        variant: str,
+        now: float,
+        open_coins: set[str],
+    ) -> Tuple[List[Dict[str, Any]], int, int]:
+        meta = self.variants[variant]
+        min_vol = float(meta["min_24h_volume_usd"])
+        min_days = int(meta["min_listing_days"])
+        eval_count = 0
+        eligible_count = 0
+        scored: List[Dict[str, Any]] = []
+        is_max_arch = self.bot_cfg.get("archetype", "max_ensemble") == "max_ensemble"
+
+        for coin in rank_coins_by_liquidity(self.feed.markets, meta["coins"]):
+            if coin in BLACKLISTED_COINS or coin in open_coins:
+                continue
+            if now < self._coin_cooldown_until.get(f"{variant}:{coin}", 0.0):
+                continue
+            market = self.feed.markets.get(coin)
+            if not market:
+                continue
+
+            age_days = int(market.get("listing_age_days", 30))
+            day_vol = float(market.get("day_volume_usd", 0.0))
+            if age_days < min_days or day_vol < min_vol:
+                continue
+            eligible_count += 1
+            variant_market = {**market, "is_new_token": False}
+
+            c1 = self.feed.candles_1m.get(coin, [])
+            c5 = self.feed.candles_5m.get(coin, [])
+            c15 = self.feed.candles_15m.get(coin, [])
+            c1h = self.feed.candles_1h.get(coin, [])
+            eval_count += 1
+
+            if is_max_arch:
+                setup = evaluate_max_setup(c1, c5, c15, c1h, variant_market, self.bot_cfg)
+                if setup:
+                    scored.append({"coin": coin, "market": variant_market, "setup": setup})
+            else:
+                side, reason = evaluate_strategy_signal(
+                    self.bot_cfg, c1, c5, variant_market, candles_15m=c15, candles_1h=c1h
+                )
+                if side:
+                    scored.append(
+                        {
+                            "coin": coin,
+                            "market": variant_market,
+                            "setup": {
+                                "coin": coin,
+                                "side": side,
+                                "reason": reason,
+                                "total_score": day_vol,
+                                "atr_pct": 1.2,
+                                "recommended_leverage": int(self.bot_cfg.get("preferred_leverage", 5)),
+                                "risk_budget_pct": 3.0,
+                                "sl_pct": float(self.bot_cfg.get("stop_loss_pct", 2.5)),
+                                "tp_pct": float(self.bot_cfg.get("take_profit_pct", 7.5)),
+                                "trail_pct": float(self.bot_cfg.get("trailing_stop_pct", 2.0)),
+                                "breakeven_trigger_pct": 1.8,
+                                "breakeven_lock_pct": 0.55,
+                                "trail_activate_pct": 2.8,
+                                "time_stop_minutes": 240,
+                            },
+                        }
+                    )
+
+        scored.sort(key=lambda item: float(item["setup"]["total_score"]), reverse=True)
+        return scored, eval_count, eligible_count
 
     def _maybe_open_variant(
         self,
@@ -464,68 +665,40 @@ class PaperTrader:
             return None
         open_coins = {r["coin"] for r in open_rows}
 
-        free_cash = self._free_cash_usd(variant, float(acct["equity_usd"]))
-        if free_cash < 1.50:
+        equity_usd = float(acct["equity_usd"])
+        free_cash = self._free_cash_usd(variant, equity_usd)
+        if free_cash < 3.0:
             return None
 
-        meta = self.variants[variant]
-        min_vol = float(meta["min_24h_volume_usd"])
-        min_days = int(meta["min_listing_days"])
-        eval_count = 0
-        eligible_count = 0
+        candidates, eval_count, eligible_count = self._score_eligible_candidates(variant, now, open_coins)
         opened_coin: Optional[str] = None
 
-        ranked_coins = rank_coins_by_liquidity(self.feed.markets, meta["coins"])
-        for coin in ranked_coins:
-            if coin in open_coins:
-                continue
-            market = self.feed.markets.get(coin)
-            if not market:
-                continue
-
-            age_days = int(market.get("listing_age_days", 30))
-            day_vol = float(market.get("day_volume_usd", 0.0))
-            variant_is_new = age_days < min_days or day_vol < min_vol
-            if not variant_is_new:
-                eligible_count += 1
-            variant_market = {**market, "is_new_token": variant_is_new}
-
-            c1 = self.feed.candles_1m.get(coin, [])
-            c5 = self.feed.candles_5m.get(coin, [])
-            eval_count += 1
-
-            side, reason = evaluate_strategy_signal(self.bot_cfg, c1, c5, variant_market)
-            if not side:
-                if "BLOCKED_PARABOLIC_PUMP" in reason:
-                    with self.db.conn:
-                        self.db.conn.execute(
-                            "UPDATE paper_accounts SET guard_blocks = guard_blocks + 1 WHERE variant = ?",
-                            (variant,),
-                        )
-                    self._log_guard_throttled(
-                        variant,
-                        "PUMP_GUARD",
-                        coin,
-                        f"Blocked parabolic chase entry on {coin}",
-                        now,
-                    )
-                continue
+        for item in candidates:
+            coin = item["coin"]
+            market = item["market"]
+            setup = item["setup"]
+            side = str(setup["side"])
+            reason = str(setup["reason"])
 
             max_lev = int(market.get("max_leverage", 5))
-            eff_lev = max(1, min(int(self.bot_cfg["preferred_leverage"]), max_lev))
-            raw_margin = free_cash * (float(self.bot_cfg["position_size_pct"]) / 100.0)
-            if variant_is_new:
-                raw_margin *= NEW_TOKEN_SIZE_MULTIPLIER
+            eff_lev = max(1, min(int(setup["recommended_leverage"]), max_lev))
+            sl_pct = float(setup["sl_pct"])
+            tp_pct = float(setup["tp_pct"])
+            trail_pct = float(setup["trail_pct"])
+            risk_usd = equity_usd * (float(setup["risk_budget_pct"]) / 100.0)
 
-            notional = raw_margin * eff_lev
+            notional = risk_usd / max(0.005, sl_pct / 100.0)
+            raw_margin = notional / eff_lev
+            if raw_margin > free_cash * 0.60:
+                raw_margin = free_cash * 0.60
+                notional = raw_margin * eff_lev
+
             if notional < MIN_ORDER_NOTIONAL_USD:
-                if self.bot_cfg.get("auto_scale_min_notional", True) and not variant_is_new:
-                    needed_margin = MIN_ORDER_NOTIONAL_USD / eff_lev
-                    if needed_margin <= free_cash * 0.88:
-                        raw_margin = needed_margin
-                        notional = raw_margin * eff_lev
-                    else:
-                        continue
+                needed_margin = MIN_ORDER_NOTIONAL_USD / eff_lev
+                max_single_sl_loss = MIN_ORDER_NOTIONAL_USD * (sl_pct / 100.0)
+                if needed_margin <= free_cash * 0.75 and max_single_sl_loss <= equity_usd * 0.055:
+                    raw_margin = needed_margin
+                    notional = MIN_ORDER_NOTIONAL_USD
                 else:
                     continue
 
@@ -577,14 +750,12 @@ class PaperTrader:
 
             if side == "LONG":
                 liq_px = entry_px * max(0.000001, 1.0 - margin_ratio + maint_rate + TAKER_FEE_RATE)
-                sl_px = entry_px * (1.0 - float(self.bot_cfg["stop_loss_pct"]) / 100.0)
-                tp_px = entry_px * (1.0 + float(self.bot_cfg["take_profit_pct"]) / 100.0)
+                sl_px = entry_px * (1.0 - sl_pct / 100.0)
+                tp_px = entry_px * (1.0 + tp_pct / 100.0)
             else:
                 liq_px = entry_px * (1.0 + margin_ratio - maint_rate - TAKER_FEE_RATE)
-                sl_px = entry_px * (1.0 + float(self.bot_cfg["stop_loss_pct"]) / 100.0)
-                tp_px = entry_px * (1.0 - float(self.bot_cfg["take_profit_pct"]) / 100.0)
-
-            trail_pct = float(self.bot_cfg["trailing_stop_pct"]) * (NEW_TOKEN_TRAIL_MULTIPLIER if variant_is_new else 1.0)
+                sl_px = entry_px * (1.0 + sl_pct / 100.0)
+                tp_px = entry_px * (1.0 - tp_pct / 100.0)
 
             with self.db.conn:
                 self.db.conn.execute(
@@ -593,8 +764,10 @@ class PaperTrader:
                         variant, coin, side, entry_price, mark_price, qty,
                         margin_usd, notional_usd, leverage, liquidation_price,
                         stop_loss_price, take_profit_price, trailing_stop_pct, peak_price,
-                        unrealized_pnl_usd, entry_fee_usd, entry_slippage_usd, is_new_token, opened_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.0, ?, ?, ?, ?)
+                        unrealized_pnl_usd, entry_fee_usd, entry_slippage_usd, is_new_token,
+                        breakeven_trigger_pct, breakeven_lock_pct, trail_activate_pct,
+                        breakeven_armed, trail_armed, time_stop_minutes, atr_pct, opened_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0.0, ?, ?, 0, ?, ?, ?, 0, 0, ?, ?, ?)
                     """,
                     (
                         variant,
@@ -613,7 +786,11 @@ class PaperTrader:
                         entry_px,
                         open_fee,
                         slip_usd,
-                        1 if variant_is_new else 0,
+                        float(setup["breakeven_trigger_pct"]),
+                        float(setup["breakeven_lock_pct"]),
+                        float(setup["trail_activate_pct"]),
+                        int(setup["time_stop_minutes"]),
+                        float(setup["atr_pct"]),
                         now,
                     ),
                 )
@@ -624,7 +801,7 @@ class PaperTrader:
                         qty, margin_usd, notional_usd, leverage, fee_usd,
                         slippage_bps, slippage_usd, pnl_usd, hold_seconds,
                         is_new_token, reason, timestamp
-                    ) VALUES (?, ?, ?, 'OPEN', ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, 0.0, ?, ?, ?)
+                    ) VALUES (?, ?, ?, 'OPEN', ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, 0.0, 0, ?, ?)
                     """,
                     (
                         variant,
@@ -639,7 +816,6 @@ class PaperTrader:
                         slip_bps,
                         slip_usd,
                         -open_fee,
-                        1 if variant_is_new else 0,
                         reason,
                         now,
                     ),
@@ -742,31 +918,20 @@ class PaperTrader:
     async def step_async(self, session: aiohttp.ClientSession, now: Optional[float] = None) -> None:
         """Async paper trading tick that refreshes l2Book depth for active signals and open positions."""
         now = now or time.time()
+        self.ensure_initialized(now)
         coins_to_book: set[str] = set()
         for row in self.db.conn.execute("SELECT DISTINCT coin FROM paper_positions").fetchall():
             coins_to_book.add(str(row["coin"]))
 
-        # Pre-screen candidate coins in pure Python so l2Book REST calls only fire on live signals
-        for meta in self.variants.values():
-            min_vol = float(meta["min_24h_volume_usd"])
-            min_days = int(meta["min_listing_days"])
-            for coin in rank_coins_by_liquidity(self.feed.markets, meta["coins"]):
-                if coin in coins_to_book:
-                    continue
-                market = self.feed.markets.get(coin)
-                if not market:
-                    continue
-                age_days = int(market.get("listing_age_days", 30))
-                day_vol = float(market.get("day_volume_usd", 0.0))
-                variant_market = {**market, "is_new_token": (age_days < min_days or day_vol < min_vol)}
-                side, _ = evaluate_strategy_signal(
-                    self.bot_cfg,
-                    self.feed.candles_1m.get(coin, []),
-                    self.feed.candles_5m.get(coin, []),
-                    variant_market,
-                )
-                if side:
-                    coins_to_book.add(coin)
+        # Pre-screen candidate coins in pure Python so l2Book REST calls only fire on live setups
+        for variant in self.variants:
+            open_rows = self.db.conn.execute(
+                "SELECT coin FROM paper_positions WHERE variant = ?", (variant,)
+            ).fetchall()
+            open_coins = {r["coin"] for r in open_rows}
+            candidates, _, _ = self._score_eligible_candidates(variant, now, open_coins)
+            for item in candidates[:3]:
+                coins_to_book.add(item["coin"])
 
         if coins_to_book:
             await asyncio.gather(
@@ -778,7 +943,7 @@ class PaperTrader:
             self.step_sync(now=now, books_by_coin=self.feed.l2_books)
 
     async def on_mids_tick(self, _updated_mids: Dict[str, float], now: float) -> None:
-        """Sub-second Hyperliquid allMids WebSocket callback for instant SL/TP/trailing exits."""
+        """Sub-second Hyperliquid allMids WebSocket callback for instant SL/TP/BE/trailing exits."""
         async with self._lock:
             has_open = self.db.conn.execute("SELECT 1 FROM paper_positions LIMIT 1").fetchone()
             if has_open:
@@ -830,14 +995,22 @@ class PaperTrader:
                     (key,),
                 )
             ]
-            hist_rows = [
+            all_hist_rows = [
                 dict(r)
                 for r in self.db.conn.execute(
-                    "SELECT equity_usd, unrealized_pnl_usd, drawdown_pct, timestamp FROM paper_equity_history WHERE variant = ? ORDER BY id DESC LIMIT 240",
+                    "SELECT equity_usd, unrealized_pnl_usd, drawdown_pct, timestamp FROM paper_equity_history WHERE variant = ? ORDER BY id ASC",
                     (key,),
                 )
             ]
-            hist_rows.reverse()
+            ref_ts = float(all_hist_rows[-1]["timestamp"]) if all_hist_rows else now
+            hist_windows = {
+                "4h": downsample_history([r for r in all_hist_rows if float(r["timestamp"]) >= ref_ts - 4 * 3600], 240),
+                "24h": downsample_history([r for r in all_hist_rows if float(r["timestamp"]) >= ref_ts - 24 * 3600], 240),
+                "7d": downsample_history([r for r in all_hist_rows if float(r["timestamp"]) >= ref_ts - 7 * 86400], 240),
+                "all": downsample_history(all_hist_rows, 240),
+            }
+            hist_rows = hist_windows["all"]
+
             events = [
                 dict(r)
                 for r in self.db.conn.execute(
@@ -885,7 +1058,6 @@ class PaperTrader:
             long_pnl_usd = sum(_rt_pnl(t) for t in long_closed)
             short_pnl_usd = sum(_rt_pnl(t) for t in short_closed)
 
-            # Win/Loss streaks in chronological order
             max_win_streak = 0
             max_loss_streak = 0
             cur_w = 0
@@ -998,20 +1170,24 @@ class PaperTrader:
                 "exit_reason_counts": exit_reason_counts,
                 "per_coin_stats": per_coin_stats,
                 "equity_history": hist_rows,
+                "equity_history_windows": hist_windows,
                 "open_positions": open_pos,
                 "recent_trades": all_trades,
                 "recent_events": events,
             }
 
         return {
-            "bot_id": int(self.bot_cfg.get("id", 67)),
-            "bot_name": str(self.bot_cfg.get("name", "SavageBlade")),
+            "bot_id": int(self.bot_cfg.get("id", 101)),
+            "bot_name": str(self.bot_cfg.get("name", "Max")),
             "guards": {
                 "ws_subsecond_exits": True,
                 "l2book_depth_guard": True,
                 "isolated_margin": True,
                 "daily_drawdown_breaker": True,
                 "anti_pump_filter": True,
+                "multi_tf_regime": True,
+                "dynamic_leverage": True,
+                "breakeven_stop_lock": True,
                 "taker_fee_pct": round(TAKER_FEE_RATE * 100.0, 3),
             },
             "variants": variants_out,

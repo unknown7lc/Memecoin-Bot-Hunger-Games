@@ -230,8 +230,23 @@ class TournamentDB:
                 entry_fee_usd REAL NOT NULL DEFAULT 0.0,
                 entry_slippage_usd REAL NOT NULL DEFAULT 0.0,
                 is_new_token INTEGER NOT NULL DEFAULT 0,
+                breakeven_trigger_pct REAL NOT NULL DEFAULT 1.5,
+                breakeven_lock_pct REAL NOT NULL DEFAULT 0.4,
+                trail_activate_pct REAL NOT NULL DEFAULT 2.8,
+                breakeven_armed INTEGER NOT NULL DEFAULT 0,
+                trail_armed INTEGER NOT NULL DEFAULT 0,
+                time_stop_minutes INTEGER NOT NULL DEFAULT 240,
+                atr_pct REAL NOT NULL DEFAULT 1.0,
                 opened_at REAL NOT NULL,
                 UNIQUE(variant, coin)
+            );
+
+            CREATE TABLE IF NOT EXISTS paper_legacy_archive (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                variant TEXT NOT NULL,
+                bot_name TEXT NOT NULL,
+                summary_json TEXT NOT NULL,
+                archived_at REAL NOT NULL
             );
 
             CREATE TABLE IF NOT EXISTS paper_trades (
@@ -289,6 +304,18 @@ class TournamentDB:
         paper_trade_cols = {r["name"] for r in self.conn.execute("PRAGMA table_info(paper_trades)")}
         if "entry_fee_usd" not in paper_trade_cols:
             self.conn.execute("ALTER TABLE paper_trades ADD COLUMN entry_fee_usd REAL NOT NULL DEFAULT 0.0")
+        paper_pos_cols = {r["name"] for r in self.conn.execute("PRAGMA table_info(paper_positions)")}
+        for col, ddl in (
+            ("breakeven_trigger_pct", "REAL NOT NULL DEFAULT 1.5"),
+            ("breakeven_lock_pct", "REAL NOT NULL DEFAULT 0.4"),
+            ("trail_activate_pct", "REAL NOT NULL DEFAULT 2.8"),
+            ("breakeven_armed", "INTEGER NOT NULL DEFAULT 0"),
+            ("trail_armed", "INTEGER NOT NULL DEFAULT 0"),
+            ("time_stop_minutes", "INTEGER NOT NULL DEFAULT 240"),
+            ("atr_pct", "REAL NOT NULL DEFAULT 1.0"),
+        ):
+            if col not in paper_pos_cols:
+                self.conn.execute(f"ALTER TABLE paper_positions ADD COLUMN {col} {ddl}")
         self.conn.commit()
 
     def close(self) -> None:

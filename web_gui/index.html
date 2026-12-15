@@ -4,15 +4,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>SavageBlade — Hyperliquid Quant Bot &amp; Season 1 Archive</title>
+  <title>Max — Hyperliquid Quant Engine &amp; 24/7 Forward-Test</title>
   <link rel="icon" type="image/svg+xml"
-    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23E5A93B' stroke-width='2'%3E%3Cpath d='M12 2.5l7.5 3.2v5.8c0 5-3.3 8.9-7.5 10.8-4.2-1.9-7.5-5.8-7.5-10.8V5.7L12 2.5z'/%3E%3C/svg%3E" />
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FF2E43' stroke-width='2.2'%3E%3Cpolygon points='13 2 3 14 12 14 11 22 21 10 12 10 13 2'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
     href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="styles.css?v=12" />
 </head>
 
 <body>
@@ -20,15 +20,14 @@
     <div class="brand-row">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1"
             stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 2.5l7.5 3.2v5.8c0 5-3.3 8.9-7.5 10.8-4.2-1.9-7.5-5.8-7.5-10.8V5.7L12 2.5z" />
-            <polyline points="8 13.5 10.8 10.5 13 12.7 16.2 8.8" />
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
           </svg>
         </div>
         <div class="brand-copy">
-          <h1>SavageBlade</h1>
-          <p class="subtitle">Hyperliquid Perpetuals Quant Bot &amp; Forward-Test Ledger</p>
+          <h1>Max <span class="brand-ver">QUANT</span></h1>
+          <p class="subtitle">Hyperliquid Perpetuals Engine &amp; 24/7 Forward-Test Ledger</p>
         </div>
       </div>
 
@@ -38,7 +37,7 @@
             stroke-linecap="round" stroke-linejoin="round">
             <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
           </svg>
-          <span>Paper Trading</span>
+          <span>Max Live Paper</span>
         </button>
         <button class="mode-btn" data-mode="archive">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"
@@ -48,7 +47,7 @@
             <path d="M4 22h16" />
             <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
           </svg>
-          <span>Tournament Archive</span>
+          <span>Season 1 Archive</span>
         </button>
       </nav>
 
@@ -80,131 +79,85 @@
   </header>
 
   <!-- =========================================================
-       WORKSPACE 1: PAPER TRADING (PUBLIC PRODUCT SHOWCASE)
+       WORKSPACE 1: MAX LIVE PAPER TRADING COMMAND CENTER
        ========================================================= -->
   <div id="mode-paper" class="workspace active">
     <section class="hero-strip">
       <div class="hero-identity">
         <div class="hero-badge-row">
-          <span class="champion-pill">Season 1 Winner (1 / 100 Bots)</span>
+          <span class="crimson-pill">Max · Gen-2 Quant Engine</span>
+          <span class="status-live-pill" id="max-hero-status">24/7 Forward-Test Active</span>
           <span class="ip-pill">Strategy Logic Sealed</span>
         </div>
-        <h2>Verified Forward-Test Ledger on Hyperliquid</h2>
+        <h2>Autonomous 24/7 Hyperliquid Forward-Test</h2>
         <p class="hero-lead">
-          SavageBlade outlasted 99 competing perpetual bots across seven elimination rounds. Every simulated trade
-          below runs continuously against live Hyperliquid orderbooks, 0.045% taker fees, and sub-second WebSocket exit
-          monitoring—proving real execution performance while keeping proprietary alpha sealed.
+          Synthesized from the top-performing Season 1 perpetual archetypes, Max pairs adaptive multi-timeframe regime
+          filtering with dynamic volatility-capped leverage, breakeven stop protection, and live Hyperliquid orderbook
+          execution guards—proving consistent edge before live capital deployment.
         </p>
         <div class="guard-pills" id="paper-guard-pills">
+          <span class="guard-tag">Multi-TF Regime Gate</span>
+          <span class="guard-tag">Dynamic Leverage</span>
+          <span class="guard-tag">Breakeven Stop Lock</span>
           <span class="guard-tag">Sub-Second WS Exits</span>
-          <span class="guard-tag">Orderbook Depth Guard</span>
+          <span class="guard-tag">L2 Orderbook Guard</span>
           <span class="guard-tag">Daily Drawdown Breaker</span>
-          <span class="guard-tag">Anti-Pump Filter</span>
-          <span class="guard-tag">Isolated Margin</span>
         </div>
       </div>
 
       <div class="sub-card">
         <div class="sub-head">
-          <span class="sub-title">Managed Access &amp; Transparency</span>
-          <span class="sub-status">Forward-Testing</span>
+          <span class="sub-title">Public Audit &amp; IP Boundary</span>
+          <span class="sub-status" id="max-track-status">ACTIVE</span>
         </div>
         <div class="boundary-grid">
           <div class="boundary-col">
-            <span class="b-head teal">Publicly Auditable</span>
+            <span class="b-head gain">Publicly Auditable</span>
             <ul class="b-list">
-              <li>Live equity curve &amp; drawdown</li>
+              <li>Multi-day equity &amp; drawdown</li>
               <li>Orderbook slippage &amp; 0.045% fees</li>
               <li>Win rate, streaks &amp; asset PnL</li>
             </ul>
           </div>
           <div class="boundary-col">
-            <span class="b-head amber">Sealed IP (Subscriber Only)</span>
+            <span class="b-head crimson">Sealed Proprietary IP</span>
             <ul class="b-list">
-              <li>Signal triggers &amp; indicator logic</li>
-              <li>Entry thresholds &amp; coin filters</li>
-              <li>Sizing &amp; stop-loss formulas</li>
+              <li>Ensemble triggers &amp; weights</li>
+              <li>Regime &amp; volatility filters</li>
+              <li>Dynamic sizing &amp; exit math</li>
             </ul>
           </div>
         </div>
         <div class="sub-footer">
-          <span class="muted">Shadow alpha delta vs benchmark:</span>
-          <span id="hero-alpha-delta" class="mono pos-text">+0.00%</span>
+          <span class="muted">Active Engine Track:</span>
+          <span id="max-track-label" class="mono">Max · Multi-Regime Ensemble</span>
         </div>
       </div>
     </section>
 
     <main class="paper-layout">
       <section class="paper-stage">
-        <!-- Side-by-side Variant Selector Cards -->
-        <div class="variant-grid" id="paper-variant-cards">
-          <button class="variant-card active" data-variant="primary" type="button">
-            <div class="vc-top">
-              <div>
-                <div class="vc-name" id="vc-primary-name">SavageBlade · Flagship Live-Parity</div>
-                <div class="vc-sub" id="vc-primary-sub">Strict institutional liquidity filter, orderbook depth guard &amp; sub-second WebSocket risk engine</div>
-              </div>
-              <span class="vc-status" id="vc-primary-status">ACTIVE</span>
-            </div>
-            <div class="vc-metrics">
-              <div>
-                <span class="vc-k">Equity</span>
-                <span class="vc-v mono" id="vc-primary-eq">--</span>
-              </div>
-              <div>
-                <span class="vc-k">Return</span>
-                <span class="vc-v mono" id="vc-primary-ret">--</span>
-              </div>
-              <div>
-                <span class="vc-k">Win Rate</span>
-                <span class="vc-v mono" id="vc-primary-wr">--</span>
-              </div>
-              <div>
-                <span class="vc-k">Profit Factor</span>
-                <span class="vc-v mono" id="vc-primary-pf">--</span>
-              </div>
-            </div>
-          </button>
+        <!-- Headline KPI Strip -->
+        <div class="kpi-strip" id="paper-kpi-strip"></div>
 
-          <button class="variant-card" data-variant="shadow" type="button">
-            <div class="vc-top">
-              <div>
-                <div class="vc-name" id="vc-shadow-name">SavageBlade · Shadow Benchmark</div>
-                <div class="vc-sub" id="vc-shadow-sub">Parallel A/B forward-test across broader established meme perpetuals</div>
-              </div>
-              <span class="vc-status" id="vc-shadow-status">ACTIVE</span>
-            </div>
-            <div class="vc-metrics">
-              <div>
-                <span class="vc-k">Equity</span>
-                <span class="vc-v mono" id="vc-shadow-eq">--</span>
-              </div>
-              <div>
-                <span class="vc-k">Return</span>
-                <span class="vc-v mono" id="vc-shadow-ret">--</span>
-              </div>
-              <div>
-                <span class="vc-k">Win Rate</span>
-                <span class="vc-v mono" id="vc-shadow-wr">--</span>
-              </div>
-              <div>
-                <span class="vc-k">Profit Factor</span>
-                <span class="vc-v mono" id="vc-shadow-pf">--</span>
-              </div>
-            </div>
-          </button>
-        </div>
-
-        <!-- Dual-Line Equity Comparison Chart -->
+        <!-- Multi-Day Crimson Equity & Drawdown Chart -->
         <div class="panel-card">
           <div class="panel-head-row">
             <div>
-              <h3>Equity Curve Comparison (USDC)</h3>
-              <p class="muted">Mark-to-market equity after 0.045% taker fees and live orderbook slippage</p>
+              <h3>Max Equity &amp; Drawdown Curve (USDC)</h3>
+              <p class="muted" id="chart-sub-meta">Mark-to-market equity net of 0.045% taker fees and live orderbook slippage</p>
             </div>
-            <div class="chart-legend">
-              <span class="c-leg teal"><span class="swatch"></span>Flagship Live-Parity</span>
-              <span class="c-leg amber"><span class="swatch"></span>Shadow Benchmark</span>
+            <div class="chart-controls">
+              <div class="window-pills" id="chart-window-pills" role="group" aria-label="Chart timeframe">
+                <button class="window-pill" data-window="4h" type="button">4H</button>
+                <button class="window-pill" data-window="24h" type="button">24H</button>
+                <button class="window-pill" data-window="7d" type="button">7D</button>
+                <button class="window-pill active" data-window="all" type="button">ALL</button>
+              </div>
+              <div class="chart-legend">
+                <span class="c-leg crimson"><span class="swatch"></span>Max Equity</span>
+                <span class="c-leg muted-leg"><span class="swatch"></span>Baseline</span>
+              </div>
             </div>
           </div>
           <div id="paper-equity-chart" class="equity-chart-box"></div>
@@ -214,12 +167,11 @@
         <div class="panel-card">
           <div class="panel-head-row">
             <div>
-              <h3 id="stats-panel-title">Quantitative Telemetry — Flagship Live-Parity</h3>
+              <h3 id="stats-panel-title">Quantitative Telemetry — Max</h3>
               <p class="muted" id="stats-panel-sub">Risk-adjusted execution metrics updated on every market tick</p>
             </div>
             <div class="exit-chips" id="paper-exit-chips"></div>
           </div>
-          <div class="kpi-strip" id="paper-kpi-strip"></div>
           <div class="quant-grid" id="paper-quant-grid"></div>
         </div>
 
@@ -274,7 +226,7 @@
           <div class="panel-head-row">
             <div>
               <h3>Simulated Execution Ledger</h3>
-              <p class="muted">Includes entry/exit fills, slippage bps, taker fees, hold duration, and risk exit trigger</p>
+              <p class="muted">Entry/exit fills, slippage bps, taker fees, hold duration, and risk exit trigger</p>
             </div>
           </div>
           <div class="table-wrap">
@@ -303,7 +255,7 @@
       <aside class="telemetry-rail">
         <div class="rail-card">
           <div class="rail-head">
-            <h3>Hyperliquid Perps Watch</h3>
+            <h3>Hyperliquid Watchlist</h3>
             <span class="live-tag">Live Feed</span>
           </div>
           <div id="paper-market-list" class="market-list"></div>
@@ -321,7 +273,7 @@
   </div>
 
   <!-- =========================================================
-       WORKSPACE 2: TOURNAMENT ARCHIVE (PRESERVED HISTORICAL LOG)
+       WORKSPACE 2: SEASON 1 TOURNAMENT ARCHIVE
        ========================================================= -->
   <div id="mode-archive" class="workspace">
     <section class="archive-banner">
@@ -353,7 +305,7 @@
           <span class="k">Champ Win Rate</span>
           <span class="v mono pos-text" id="arch-champ-wr">--</span>
         </div>
-        <button id="champ-inspect-btn" class="btn-amber">Inspect Champion Record</button>
+        <button id="champ-inspect-btn" class="btn-crimson">Inspect Champion Record</button>
       </div>
     </section>
 
@@ -566,7 +518,7 @@
     </div>
   </div>
 
-  <script src="app.js?v=11"></script>
+  <script src="app.js?v=12"></script>
 </body>
 
 </html>

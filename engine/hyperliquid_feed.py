@@ -13,6 +13,7 @@ import aiohttp
 import websockets
 
 from config import (
+    BLACKLISTED_COINS,
     DEFAULT_MAX_SLIPPAGE_BPS,
     DEFAULT_MAX_SPREAD_BPS,
     DEFAULT_USD_INR_RATE,
@@ -151,7 +152,7 @@ class HyperliquidFeed:
     """Streams real-time Hyperliquid meme coin prices, candles, l2Book, funding, and risk flags."""
 
     def __init__(self, coins: List[str], use_testnet: bool = False) -> None:
-        self.requested_coins = list(coins)
+        self.requested_coins = [c for c in coins if c and c not in BLACKLISTED_COINS]
         self.use_testnet = bool(use_testnet)
         self.info_url = HYPERLIQUID_TESTNET_INFO_URL if self.use_testnet else HYPERLIQUID_INFO_URL
         self.ws_url = HYPERLIQUID_TESTNET_WS_URL if self.use_testnet else HYPERLIQUID_WS_URL
@@ -159,6 +160,10 @@ class HyperliquidFeed:
         self.markets: Dict[str, Dict[str, Any]] = {}
         self.candles_1m: Dict[str, List[Dict[str, float]]] = {}
         self.candles_5m: Dict[str, List[Dict[str, float]]] = {}
+        self.candles_15m: Dict[str, List[Dict[str, float]]] = {}
+        self.candles_1h: Dict[str, List[Dict[str, float]]] = {}
+        self._last_15m_fetch_at: float = 0.0
+        self._last_1h_fetch_at: float = 0.0
         self.l2_books: Dict[str, Dict[str, Any]] = {}
         self._l2_fetched_at: Dict[str, float] = {}
         self.listing_age_days: Dict[str, int] = {}
@@ -217,7 +222,7 @@ class HyperliquidFeed:
 
         for idx, asset in enumerate(universe):
             name = asset["name"]
-            if name not in self.requested_coins:
+            if name in BLACKLISTED_COINS or name not in self.requested_coins:
                 continue
             if asset.get("isDelisted"):
                 continue
@@ -268,8 +273,25 @@ class HyperliquidFeed:
 
         self.active_coins = new_active
 
+    @staticmethod
+    def _parse_candles(raw: Any) -> List[Dict[str, float]]:
+        return [
+            {
+                "t": float(c["t"]),
+                "o": float(c["o"]),
+                "h": float(c["h"]),
+                "l": float(c["l"]),
+                "c": float(c["c"]),
+                "v": float(c["v"]),
+            }
+            for c in (raw or [])
+        ]
+
     async def refresh_candles(self, session: aiohttp.ClientSession) -> None:
-        now_ms = int(time.time() * 1000)
+        now = time.time()
+        now_ms = int(now * 1000)
+        fetch_15m_all = (now - self._last_15m_fetch_at) >= 60.0
+        fetch_1h_all = (now - self._last_1h_fetch_at) >= 180.0
 
         async def _load_coin(coin: str) -> None:
             try:
@@ -297,28 +319,8 @@ class HyperliquidFeed:
                         },
                     },
                 )
-                c1 = [
-                    {
-                        "t": float(c["t"]),
-                        "o": float(c["o"]),
-                        "h": float(c["h"]),
-                        "l": float(c["l"]),
-                        "c": float(c["c"]),
-                        "v": float(c["v"]),
-                    }
-                    for c in (raw_1m or [])
-                ]
-                c5 = [
-                    {
-                        "t": float(c["t"]),
-                        "o": float(c["o"]),
-                        "h": float(c["h"]),
-                        "l": float(c["l"]),
-                        "c": float(c["c"]),
-                        "v": float(c["v"]),
-                    }
-                    for c in (raw_5m or [])
-                ]
+                c1 = self._parse_candles(raw_1m)
+                c5 = self._parse_candles(raw_5m)
                 if c1:
                     self.candles_1m[coin] = c1
                     if len(c1) >= 16:
@@ -328,6 +330,40 @@ class HyperliquidFeed:
                             self.markets[coin]["change_15m_pct"] = ((last_px - base_px) / base_px) * 100.0
                 if c5:
                     self.candles_5m[coin] = c5
+
+                if fetch_15m_all or not self.candles_15m.get(coin):
+                    raw_15m = await self._post_info(
+                        session,
+                        {
+                            "type": "candleSnapshot",
+                            "req": {
+                                "coin": coin,
+                                "interval": "15m",
+                                "startTime": now_ms - 48 * 3600 * 1000,
+                                "endTime": now_ms,
+                            },
+                        },
+                    )
+                    c15 = self._parse_candles(raw_15m)
+                    if c15:
+                        self.candles_15m[coin] = c15
+
+                if fetch_1h_all or not self.candles_1h.get(coin):
+                    raw_1h = await self._post_info(
+                        session,
+                        {
+                            "type": "candleSnapshot",
+                            "req": {
+                                "coin": coin,
+                                "interval": "1h",
+                                "startTime": now_ms - 96 * 3600 * 1000,
+                                "endTime": now_ms,
+                            },
+                        },
+                    )
+                    c1h = self._parse_candles(raw_1h)
+                    if c1h:
+                        self.candles_1h[coin] = c1h
             except Exception:
                 pass
 
@@ -336,6 +372,11 @@ class HyperliquidFeed:
             batch = self.active_coins[i : i + 4]
             await asyncio.gather(*(_load_coin(c) for c in batch))
             await asyncio.sleep(0.15)
+
+        if fetch_15m_all and self.candles_15m:
+            self._last_15m_fetch_at = now
+        if fetch_1h_all and self.candles_1h:
+            self._last_1h_fetch_at = now
 
     async def fetch_l2_book(
         self,
@@ -390,11 +431,12 @@ class HyperliquidFeed:
                                         self.markets[coin]["mark_px"] = px
                                         self.markets[coin]["updated_at"] = now
                                         updated_mids[coin] = px
-                                        c1 = self.candles_1m.get(coin)
-                                        if c1:
-                                            c1[-1]["c"] = px
-                                            c1[-1]["h"] = max(c1[-1]["h"], px)
-                                            c1[-1]["l"] = min(c1[-1]["l"], px)
+                                        for cmap in (self.candles_1m, self.candles_5m, self.candles_15m, self.candles_1h):
+                                            bars = cmap.get(coin)
+                                            if bars:
+                                                bars[-1]["c"] = px
+                                                bars[-1]["h"] = max(bars[-1]["h"], px)
+                                                bars[-1]["l"] = min(bars[-1]["l"], px)
                             if updated_mids and self._mids_callbacks:
                                 for cb in list(self._mids_callbacks):
                                     try:

@@ -10,7 +10,7 @@
   let pendingState = null;
   let scrollDeferTimer = null;
   let isUserScrolling = false;
-  let activeVariant = "primary";
+  let activeChartWindow = "all";
   let sortCol = "rank";
   let sortAsc = true;
   let mobileRound = null;
@@ -100,6 +100,11 @@
     return new Date(ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
   }
 
+  function fmtDateShort(ts) {
+    if (!ts) return "--";
+    return new Date(ts * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  }
+
   function buildSparkline(values, width = 90, height = 24) {
     if (!values || values.length < 2) {
       return `<svg width="${width}" height="${height}"></svg>`;
@@ -114,65 +119,55 @@
         return `${x.toFixed(1)},${y.toFixed(1)}`;
       })
       .join(" ");
-    const stroke = values[values.length - 1] >= values[0] ? "#2dd4bf" : "#f45b69";
+    const stroke = values[values.length - 1] >= values[0] ? "#22c55e" : "#fb923c";
     return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><polyline fill="none" stroke="${stroke}" stroke-width="1.8" points="${pts}"/></svg>`;
   }
 
-  function buildDualEquityChart(primaryHist, shadowHist, baselineUsd, width = 880, height = 165) {
-    const pVals = (primaryHist || []).map((h) => Number(h.equity_usd));
-    const sVals = (shadowHist || []).map((h) => Number(h.equity_usd));
-    const allVals = [...pVals, ...sVals, baselineUsd];
-    if (pVals.length < 2 && sVals.length < 2) {
-      return `<div class="muted" style="padding:3rem 1rem;text-align:center">Live equity history is accumulating (baseline $${baselineUsd.toFixed(2)} USDC). Curves render automatically once multiple ticks are logged.</div>`;
+  function buildMaxEquityChart(histRows, baselineUsd, maxDdPct, width = 920, height = 185) {
+    const rows = histRows || [];
+    const vals = rows.map((h) => Number(h.equity_usd));
+    if (vals.length < 2) {
+      return `<div class="muted" style="padding:3.4rem 1rem;text-align:center">Max live equity curve is initializing (baseline $${baselineUsd.toFixed(2)} USDC). Multi-day telemetry renders automatically as ticks accumulate.</div>`;
     }
-    const min = Math.min(...allVals) * 0.996;
-    const max = Math.max(...allVals) * 1.004;
+    const min = Math.min(...vals, baselineUsd) * 0.996;
+    const max = Math.max(...vals, baselineUsd) * 1.004;
     const span = max - min || 0.25;
-    const padX = 6;
-    const padY = 12;
+    const padX = 8;
+    const padY = 14;
     const innerW = width - padX * 2;
     const innerH = height - padY * 2;
 
-    const toPts = (vals) => {
-      if (!vals.length) return "";
-      if (vals.length === 1) {
-        const y = padY + innerH - ((vals[0] - min) / span) * innerH;
-        return `${padX},${y.toFixed(1)} ${padX + innerW},${y.toFixed(1)}`;
-      }
-      return vals
-        .map((v, i) => {
-          const x = padX + (i / (vals.length - 1)) * innerW;
-          const y = padY + innerH - ((v - min) / span) * innerH;
-          return `${x.toFixed(1)},${y.toFixed(1)}`;
-        })
-        .join(" ");
-    };
+    const pts = vals
+      .map((v, i) => {
+        const x = padX + (i / (vals.length - 1)) * innerW;
+        const y = padY + innerH - ((v - min) / span) * innerH;
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      })
+      .join(" ");
 
+    const areaPts = `${pts} ${padX + innerW},${height - padY} ${padX},${height - padY}`;
     const baseY = padY + innerH - ((baselineUsd - min) / span) * innerH;
-    const pPts = toPts(pVals);
-    const sPts = toPts(sVals);
-    const pArea = pVals.length >= 2
-      ? `${pPts} ${padX + innerW},${height - padY} ${padX},${height - padY}`
-      : "";
-    const latestP = pVals.length ? pVals[pVals.length - 1] : baselineUsd;
-    const latestS = sVals.length ? sVals[sVals.length - 1] : baselineUsd;
+    const latest = vals[vals.length - 1];
+    const startTs = rows[0]?.timestamp;
+    const endTs = rows[rows.length - 1]?.timestamp;
+    const spanLabel = startTs && endTs ? `${fmtDateShort(startTs)} → ${fmtDateShort(endTs)}` : "";
 
     return `<div class="chart-canvas-wrap">
       <svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none">
         <defs>
-          <linearGradient id="flagshipAreaGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0.24"/>
-            <stop offset="100%" stop-color="#2dd4bf" stop-opacity="0.0"/>
+          <linearGradient id="maxCrimsonGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ff2e43" stop-opacity="0.30"/>
+            <stop offset="100%" stop-color="#e11d48" stop-opacity="0.0"/>
           </linearGradient>
         </defs>
-        <line x1="${padX}" y1="${baseY.toFixed(1)}" x2="${width - padX}" y2="${baseY.toFixed(1)}" stroke="#2c384e" stroke-dasharray="5 4" stroke-width="1.2"/>
-        ${pArea ? `<polygon fill="url(#flagshipAreaGrad)" points="${pArea}"/>` : ""}
-        ${sPts ? `<polyline fill="none" stroke="#e5a93b" stroke-width="2.1" opacity="0.88" points="${sPts}"/>` : ""}
-        ${pPts ? `<polyline fill="none" stroke="#2dd4bf" stroke-width="2.5" points="${pPts}"/>` : ""}
+        <line x1="${padX}" y1="${baseY.toFixed(1)}" x2="${width - padX}" y2="${baseY.toFixed(1)}" stroke="#4b3942" stroke-dasharray="5 4" stroke-width="1.2"/>
+        <polygon fill="url(#maxCrimsonGrad)" points="${areaPts}"/>
+        <polyline fill="none" stroke="#ff2e43" stroke-width="2.6" points="${pts}"/>
       </svg>
       <span class="chart-axis-tag top-left">$${max.toFixed(2)}</span>
       <span class="chart-axis-tag bot-left">$${min.toFixed(2)}</span>
-      <span class="chart-axis-tag top-right">Start $${baselineUsd.toFixed(2)} · Flagship $${latestP.toFixed(2)} · Shadow $${latestS.toFixed(2)}</span>
+      <span class="chart-axis-tag top-right">Start $${baselineUsd.toFixed(2)} · Now $${latest.toFixed(2)} · Max DD ${Number(maxDdPct || 0).toFixed(2)}%</span>
+      ${spanLabel ? `<span class="chart-axis-tag bot-right">${escHtml(spanLabel)}</span>` : ""}
     </div>`;
   }
 
@@ -194,10 +189,10 @@
       })
       .join(" ");
     const latest = values[values.length - 1];
-    const stroke = latest >= baselineUsd ? "#2dd4bf" : "#f45b69";
+    const stroke = latest >= baselineUsd ? "#22c55e" : "#fb923c";
     return `<div class="chart-canvas-wrap">
       <svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none">
-        <line x1="0" y1="${baseY.toFixed(1)}" x2="${width}" y2="${baseY.toFixed(1)}" stroke="#2c384e" stroke-dasharray="4 4" stroke-width="1"/>
+        <line x1="0" y1="${baseY.toFixed(1)}" x2="${width}" y2="${baseY.toFixed(1)}" stroke="#3a202a" stroke-dasharray="4 4" stroke-width="1"/>
         <polyline fill="none" stroke="${stroke}" stroke-width="2.2" points="${pts}"/>
       </svg>
       <span class="chart-axis-tag top-left">$${max.toFixed(2)}</span>
@@ -233,69 +228,53 @@
   }
 
   /* =========================================================
-     PAPER TRADING RENDERER
+     MAX LIVE PAPER TRADING RENDERER
      ========================================================= */
   function renderPaperTrading(state) {
     const paper = state.paper;
     if (!paper || !paper.variants) return;
 
-    const primary = paper.variants.primary;
-    const shadow = paper.variants.shadow;
-    const fx = primary?.usd_inr_rate || state.tournament?.usd_inr_rate || 93.02;
-
-    const alphaEl = $("hero-alpha-delta");
-    if (alphaEl && primary && shadow) {
-      const delta = Number(primary.total_return_pct || 0) - Number(shadow.total_return_pct || 0);
-      alphaEl.textContent = `${delta >= 0 ? "+" : ""}${delta.toFixed(2)}%`;
-      alphaEl.className = `mono ${delta >= 0 ? "pos-text" : "neg-text"}`;
-    }
-
-    // Update top variant comparison cards
-    for (const [key, v] of [["primary", primary], ["shadow", shadow]]) {
-      if (!v) continue;
-      const nameEl = $(`vc-${key}-name`);
-      const subEl = $(`vc-${key}-sub`);
-      const statusEl = $(`vc-${key}-status`);
-      const eqEl = $(`vc-${key}-eq`);
-      const retEl = $(`vc-${key}-ret`);
-      const wrEl = $(`vc-${key}-wr`);
-      const pfEl = $(`vc-${key}-pf`);
-      if (nameEl) nameEl.textContent = v.label;
-      if (subEl) subEl.textContent = v.subtitle;
-      if (statusEl) {
-        statusEl.textContent = v.status === "PAUSED_DRAWDOWN" ? "COOLDOWN" : v.status;
-        statusEl.className = `vc-status${v.status === "PAUSED_DRAWDOWN" ? " paused" : ""}`;
-      }
-      if (eqEl) eqEl.textContent = fmtDual(v.equity_usd, fx);
-      if (retEl) {
-        retEl.textContent = `${v.total_return_pct >= 0 ? "+" : ""}${v.total_return_pct.toFixed(2)}%`;
-        retEl.className = `vc-v mono ${v.total_return_pct >= 0 ? "pos-text" : "neg-text"}`;
-      }
-      if (wrEl) wrEl.textContent = `${v.win_rate_pct.toFixed(1)}% (${v.wins}W/${v.losses}L)`;
-      if (pfEl) pfEl.textContent = v.total_closed_trades ? v.profit_factor.toFixed(2) : "--";
-    }
-
-    document.querySelectorAll(".variant-card").forEach((c) => {
-      c.classList.toggle("active", c.dataset.variant === activeVariant);
-    });
-
-    const cur = paper.variants[activeVariant] || primary || shadow;
+    const cur = paper.variants.max || Object.values(paper.variants)[0];
     if (!cur) return;
 
-    // Dual Equity Chart
+    const fx = cur.usd_inr_rate || state.tournament?.usd_inr_rate || 93.02;
+    const isPaused = cur.status === "PAUSED_DRAWDOWN";
+
+    const heroStatusEl = $("max-hero-status");
+    if (heroStatusEl) {
+      heroStatusEl.textContent = isPaused ? "Drawdown Cooldown Active" : "24/7 Forward-Test Active";
+      heroStatusEl.className = `status-live-pill${isPaused ? " paused" : ""}`;
+    }
+
+    const trackStatusEl = $("max-track-status");
+    if (trackStatusEl) {
+      trackStatusEl.textContent = isPaused ? "COOLDOWN" : cur.status;
+      trackStatusEl.className = `sub-status${isPaused ? " paused" : ""}`;
+    }
+
+    const trackLabelEl = $("max-track-label");
+    if (trackLabelEl) trackLabelEl.textContent = cur.label || "Max · Multi-Regime Ensemble";
+
+    // Equity Chart (multi-day window support)
+    document.querySelectorAll(".window-pill").forEach((pill) => {
+      pill.classList.toggle("active", pill.dataset.window === activeChartWindow);
+    });
+    const histSeries = cur.equity_history_windows?.[activeChartWindow] || cur.equity_history || [];
     const chartBox = $("paper-equity-chart");
     if (chartBox) {
       patchHtmlPreserveScroll(
         chartBox,
-        buildDualEquityChart(primary?.equity_history, shadow?.equity_history, cur.initial_capital_usd)
+        buildMaxEquityChart(histSeries, cur.initial_capital_usd, cur.max_drawdown_pct)
       );
     }
 
     // Selected track heading & exit chips
     const titleEl = $("stats-panel-title");
     const subEl = $("stats-panel-sub");
-    if (titleEl) titleEl.textContent = `Quantitative Telemetry — ${cur.label}`;
-    if (subEl) subEl.textContent = `${cur.total_closed_trades} closed trades · ${cur.signals_evaluated} signals evaluated · ${cur.guard_blocks} risk guard blocks`;
+    if (titleEl) titleEl.textContent = `Quantitative Telemetry — ${cur.label || "Max"}`;
+    if (subEl) {
+      subEl.textContent = `${cur.total_closed_trades} closed trades · ${cur.signals_evaluated} scans · ${cur.guard_blocks} risk guard blocks`;
+    }
 
     const exitMap = cur.exit_reason_counts || {};
     const exitHtml = Object.entries(exitMap)
@@ -372,17 +351,20 @@
             const upnl = Number(p.unrealized_pnl_usd || 0);
             const roe = p.margin_usd > 0 ? (upnl / p.margin_usd) * 100 : 0;
             const uCls = upnl >= 0 ? "pos-text" : "neg-text";
+            const protLabel = p.trail_armed
+              ? "Protected · Trail Armed"
+              : (p.breakeven_armed ? "Protected · BE Locked" : "Protected · WS Active");
             return `<tr>
               <td><strong>${escHtml(p.coin)}</strong></td>
               <td class="${p.side === "LONG" ? "pos-text" : "neg-text"}">${p.leverage}x ${escHtml(p.side)}</td>
               <td class="mono">${fmtPx(p.entry_price)}</td>
               <td class="mono">${fmtPx(p.mark_price)}</td>
-              <td><span class="prot-pill">SL / TP / Trail Active</span></td>
+              <td><span class="prot-pill">${protLabel}</span></td>
               <td class="mono ${uCls}">${upnl >= 0 ? "+" : ""}$${upnl.toFixed(2)} (${roe >= 0 ? "+" : ""}${roe.toFixed(1)}%)</td>
             </tr>`;
           })
           .join("")
-      : `<tr><td colspan="6" class="muted empty-cell">No open paper positions right now. Monitoring live candles &amp; orderbooks.</td></tr>`;
+      : `<tr><td colspan="6" class="muted empty-cell">No open paper positions right now. Monitoring live multi-timeframe structure &amp; orderbooks.</td></tr>`;
     patchHtmlPreserveScroll($("paper-positions-body"), posHtml, ".table-wrap");
 
     // Asset Attribution
@@ -467,7 +449,7 @@
   }
 
   /* =========================================================
-     TOURNAMENT ARCHIVE RENDERER (SEPARATE HISTORICAL LOG)
+     SEASON 1 TOURNAMENT ARCHIVE RENDERER
      ========================================================= */
   function renderArchiveBanner(state) {
     const t = state.tournament;
@@ -795,7 +777,7 @@
           <div class="muted">
             ${rh.participants_count} competed &rarr; <strong>${rh.survivors_count}</strong> advanced · ${rh.liquidations_count} liquidated · ${rh.upsets_count} upsets
           </div>
-          ${rh.biggest_upset ? `<div class="muted" style="color:var(--accent-amber);font-size:0.76rem">Biggest upset: ${escHtml(rh.biggest_upset)}</div>` : ""}
+          ${rh.biggest_upset ? `<div class="muted" style="color:#ff6b7d;font-size:0.76rem">Biggest upset: ${escHtml(rh.biggest_upset)}</div>` : ""}
           <div class="podium-list">${podium}</div>
         </div>
       `;
@@ -961,7 +943,7 @@
     }
   }
 
-  // Top-level Workspace Switch (Paper Trading vs Tournament Archive)
+  // Top-level Workspace Switch (Max Live Paper vs Season 1 Archive)
   document.querySelectorAll(".mode-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll(".mode-btn").forEach((b) => b.classList.remove("active"));
@@ -971,12 +953,12 @@
     });
   });
 
-  // Paper Variant Selector
-  document.querySelectorAll(".variant-card").forEach((card) => {
-    card.addEventListener("click", () => {
-      activeVariant = card.dataset.variant || "primary";
-      if (latestState) renderPaperTrading(latestState);
-    });
+  // Equity Chart Timeframe Window Selector
+  $("chart-window-pills")?.addEventListener("click", (ev) => {
+    const pill = ev.target.closest(".window-pill");
+    if (!pill) return;
+    activeChartWindow = pill.dataset.window || "all";
+    if (latestState) renderPaperTrading(latestState);
   });
 
   // Archive Sub-tabs

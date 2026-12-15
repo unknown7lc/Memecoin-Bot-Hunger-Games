@@ -30,11 +30,10 @@ from config import (  # noqa: E402
     WEB_GUI_DIR,
     TournamentConfig,
 )
-from engine.champion_live import load_champion_config  # noqa: E402
 from engine.db import TournamentDB  # noqa: E402
 from engine.hyperliquid_feed import HyperliquidFeed  # noqa: E402
 from engine.indicators import evaluate_strategy_signal  # noqa: E402
-from engine.paper_trader import PaperTrader  # noqa: E402
+from engine.paper_trader import PaperTrader, build_max_bot_config  # noqa: E402
 from engine.public_sanitizer import (  # noqa: E402
     sanitize_bot,
     sanitize_paper_snapshot,
@@ -79,8 +78,8 @@ class ArenaEngine:
         self._running: bool = False
 
     def _init_paper_trader(self) -> None:
-        champ_cfg = load_champion_config(db_path=self.db.db_path, bots_path=self.bots_path)
-        self.paper_trader = PaperTrader(self.db, self.feed, champ_cfg, self.cfg)
+        max_cfg = build_max_bot_config()
+        self.paper_trader = PaperTrader(self.db, self.feed, max_cfg, self.cfg)
         self.paper_trader.ensure_initialized()
         self.feed.add_mids_callback(self.paper_trader.on_mids_tick)
 

@@ -30,9 +30,11 @@ MIN_ORDER_NOTIONAL_USD = 10.50  # $10 Hyperliquid min + $0.50 safety buffer
 DEFAULT_USD_INR_RATE = 93.02  # ₹2,000 ≈ $21.50
 
 # Anti-pump-and-dump & execution guard thresholds
+BLACKLISTED_COINS: frozenset[str] = frozenset({"PUMP"})
 NEW_TOKEN_MIN_LISTING_DAYS = 21
 NEW_TOKEN_MIN_24H_VOLUME_USD = 3_000_000.0
-SHADOW_MIN_24H_VOLUME_USD = 750_000.0
+MAX_MIN_24H_VOLUME_USD = 750_000.0
+SHADOW_MIN_24H_VOLUME_USD = MAX_MIN_24H_VOLUME_USD
 PARABOLIC_PUMP_PCT_15M = 25.0  # Block blind market buys if 15m spike > 25% without pullback
 NEW_TOKEN_SIZE_MULTIPLIER = 0.60
 NEW_TOKEN_TRAIL_MULTIPLIER = 0.65
@@ -51,7 +53,6 @@ DEFAULT_MEMECOINS: List[str] = [
     "WIF",
     "FARTCOIN",
     "TRUMP",
-    "PUMP",
     "SPX",
     "PENGU",
     "POPCAT",
@@ -108,7 +109,7 @@ class TournamentConfig:
         default_factory=lambda: [
             c.strip()
             for c in os.getenv("MEMECOIN_UNIVERSE", ",".join(DEFAULT_MEMECOINS)).split(",")
-            if c.strip()
+            if c.strip() and c.strip() not in BLACKLISTED_COINS
         ]
     )
     round_durations_min: Dict[str, int] = field(

@@ -1,4 +1,4 @@
-"""Tests for paper trading ledger, shadow comparison, l2Book guard, live exits, reconciliation, secret redaction, and UI separation."""
+"""Tests for Max engine, MTF indicators, exits, legacy DB migration, l2Book guard, live parity, redaction, and red/black UI."""
 
 from __future__ import annotations
 
@@ -6,35 +6,72 @@ import asyncio
 import json
 import time
 
+import aiohttp
 from aiohttp.test_utils import TestClient, TestServer
 
-from config import TAKER_FEE_RATE, TournamentConfig, WEB_GUI_DIR
+from config import BLACKLISTED_COINS, DEFAULT_MEMECOINS, TAKER_FEE_RATE, TournamentConfig, WEB_GUI_DIR
 from engine.arena_engine import ArenaEngine
 from engine.champion_live import LiveChampionRunner, format_hl_trigger_price, load_champion_config
 from engine.db import TournamentDB
 from engine.hyperliquid_feed import HyperliquidFeed, evaluate_l2_execution
-from engine.paper_trader import PaperTrader
+from engine.indicators import adx, atr_pct, compute_mtf_regime, evaluate_max_setup
+from engine.paper_trader import PaperTrader, build_max_bot_config, downsample_history
 
 
-def _make_ema_cross_candles(base: float = 1.0, count: int = 35, bull_cross: bool = True):
+def _make_trend_candles(
+    base: float = 1.0,
+    count: int = 80,
+    step_sec: int = 60,
+    direction: int = 1,
+    drift_per_bar: float = 0.0025,
+    breakout_last: bool = False,
+    vol_mult_last: float = 1.0,
+):
     candles = []
-    # Build steady flat/slightly declining series then sharp turn on last candle so EMA(3) crosses EMA(19)
+    px = base
     for i in range(count):
-        if bull_cross:
-            px = base * (1.0 - 0.001 * i) if i < count - 1 else base * 1.04
+        if i == count - 1 and breakout_last:
+            px = px * (1.0 + direction * 0.014)
         else:
-            px = base * (1.0 + 0.001 * i) if i < count - 1 else base * 0.96
+            px = px * (1.0 + direction * drift_per_bar)
+        vol = 1000.0 * (vol_mult_last if i == count - 1 else 1.0)
+        hi = px * 1.004
+        lo = px * 0.996
+        o = px * (0.997 if direction >= 0 else 1.003)
         candles.append(
             {
-                "t": float(i * 60000),
-                "o": px * 0.999,
-                "h": px * 1.002,
-                "l": px * 0.998,
+                "t": float(i * step_sec * 1000),
+                "o": o,
+                "h": hi,
+                "l": lo,
                 "c": px,
-                "v": 5000.0,
+                "v": vol,
             }
         )
     return candles
+
+
+def _make_max_bull_dataset(base: float = 1.0, direction: int = 1):
+    # Steady higher-timeframe trend on 15m and 1h + consolidating 5m range then clean breakout (not overbought)
+    c1h = _make_trend_candles(base, count=75, step_sec=3600, direction=direction, drift_per_bar=0.003)
+    c15 = _make_trend_candles(base, count=75, step_sec=900, direction=direction, drift_per_bar=0.0025)
+    c5 = []
+    for i in range(44):
+        px = base * (1.0 + (0.0015 if i % 2 == 0 else -0.0012))
+        c5.append({"t": float(i * 300_000), "o": px * 0.999, "h": px * 1.002, "l": px * 0.998, "c": px, "v": 1000.0})
+    last_px = base * (1.006 if direction > 0 else 0.994)
+    c5.append({"t": float(44 * 300_000), "o": base, "h": last_px * 1.002, "l": last_px * 0.998, "c": last_px, "v": 2500.0})
+
+    c1 = [{"t": float(i * 60_000), "o": base, "h": base * 1.002, "l": base * 0.998, "c": base, "v": 1000.0} for i in range(59)]
+    c1.append({
+        "t": float(59 * 60_000),
+        "o": base,
+        "h": last_px * 1.002 if direction > 0 else base * 1.002,
+        "l": base * 0.998 if direction > 0 else last_px * 0.998,
+        "c": last_px,
+        "v": 3000.0,
+    })
+    return c1, c5, c15, c1h
 
 
 def _make_l2_book(mid: float = 1.0, spread_bps: float = 6.0, level_usd: float = 5000.0):
@@ -66,7 +103,6 @@ def test_l2book_spread_and_depth_guard():
     assert res_thin["ok"] is False
     assert "INSUFFICIENT_DEPTH" in res_thin["reason"]
 
-    # High slippage when deep levels sit far away
     skewed_book = {
         "levels": [
             [{"px": "0.9995", "sz": "1000"}],
@@ -78,175 +114,255 @@ def test_l2book_spread_and_depth_guard():
     assert "SLIPPAGE_TOO_HIGH" in res_slip["reason"]
 
 
-def test_paper_trader_primary_vs_shadow_and_persistence(tmp_path):
+def test_pump_blacklist_and_max_mtf_indicators(monkeypatch):
+    assert "PUMP" in BLACKLISTED_COINS
+    assert "PUMP" not in DEFAULT_MEMECOINS
+    monkeypatch.setenv("MEMECOIN_UNIVERSE", "DOGE,PUMP,kPEPE")
     cfg = TournamentConfig()
-    db_path = tmp_path / "paper.db"
+    assert "PUMP" not in cfg.memecoins
+
+    feed = HyperliquidFeed(["DOGE", "PUMP", "kPEPE"])
+    assert "PUMP" not in feed.requested_coins
+
+    # MTF indicators & symmetric LONG/SHORT setup scoring
+    c1, c5, c15, c1h = _make_max_bull_dataset(1.0, direction=1)
+    adx_val, pdi, mdi = adx(c15, 14)
+    assert adx_val > 20.0
+    assert pdi > mdi
+    assert atr_pct(c15, 14) > 0.0
+    reg = compute_mtf_regime(c15, c1h)
+    assert reg["ready"] is True
+    assert reg["dir_15m"] == 1 and reg["dir_1h"] == 1
+
+    # PUMP explicitly rejected even if passed directly
+    pump_setup = evaluate_max_setup(
+        c1, c5, c15, c1h,
+        {"coin": "PUMP", "day_volume_usd": 20_000_000.0, "max_leverage": 10, "change_15m_pct": 1.0},
+        build_max_bot_config(),
+    )
+    assert pump_setup is None
+
+    long_setup = evaluate_max_setup(
+        c1, c5, c15, c1h,
+        {"coin": "DOGE", "day_volume_usd": 40_000_000.0, "max_leverage": 10, "change_15m_pct": 1.5},
+        build_max_bot_config(),
+    )
+    assert long_setup is not None
+    assert long_setup["side"] == "LONG"
+    assert 2 <= long_setup["recommended_leverage"] <= 7
+
+    # Symmetric SHORT in bearish 15m/1h regime
+    s1, s5, s15, s1h = _make_max_bull_dataset(1.0, direction=-1)
+    short_setup = evaluate_max_setup(
+        s1, s5, s15, s1h,
+        {"coin": "DOGE", "day_volume_usd": 40_000_000.0, "max_leverage": 10, "change_15m_pct": -1.5},
+        build_max_bot_config(),
+    )
+    assert short_setup is not None
+    assert short_setup["side"] == "SHORT"
+
+    # Chop veto when 15m/1h are flat (ADX < 18)
+    flat = [{"t": float(i * 900_000), "o": 1.0, "h": 1.001, "l": 0.999, "c": 1.0, "v": 1000.0} for i in range(75)]
+    assert evaluate_max_setup(c1, c5, flat, flat, {"coin": "DOGE", "day_volume_usd": 40_000_000.0, "max_leverage": 10}, build_max_bot_config()) is None
+
+    # AlphaOracle overextension chase veto when 5m RSI >= 75 and price >= upper BB
+    overext_c5 = _make_trend_candles(1.0, count=45, step_sec=300, direction=1, drift_per_bar=0.003, breakout_last=True, vol_mult_last=2.6)
+    assert evaluate_max_setup(c1, overext_c5, c15, c1h, {"coin": "DOGE", "day_volume_usd": 40_000_000.0, "max_leverage": 10}, build_max_bot_config()) is None
+
+
+def test_max_paper_trader_migration_scoring_and_persistence(tmp_path):
+    cfg = TournamentConfig()
+    db_path = tmp_path / "paper_max.db"
     db = TournamentDB(db_path)
-    champ_cfg = load_champion_config(db_path=tmp_path / "no.db", bot_id=67)
-    assert champ_cfg["name"] == "SavageBlade"
-    feed = HyperliquidFeed(cfg.memecoins)
     now = 1_800_000_000.0
 
-    # MELANIA has $1.2M volume (below primary $3M gate, above shadow $750K gate) and >21d age
-    # Wait: first verify market-wide freeze (< $3M on all coins): Primary stands by, Shadow enters MELANIA ($1.2M >= $750K)
-    feed.active_coins = ["MELANIA", "USELESS"]
+    # Seed legacy SavageBlade 'primary' and 'shadow' rows to verify clean auto-migration on boot
+    with db.conn:
+        for v in ("primary", "shadow"):
+            db.conn.execute(
+                """
+                INSERT INTO paper_accounts (
+                    variant, label, subtitle, bot_id, bot_name, initial_capital_usd, usd_inr_rate,
+                    equity_usd, realized_pnl_usd, unrealized_pnl_usd, peak_equity_usd, max_drawdown_pct,
+                    daily_start_equity_usd, daily_date, cooldown_until, status, created_at, updated_at
+                ) VALUES (?, 'SavageBlade', 'Old', 67, 'SavageBlade', 21.5, 93.02, 12.0, -9.5, 0.0, 21.5, 44.0, 12.0, '2026-12-15', 0.0, 'ACTIVE', ?, ?)
+                """,
+                (v, now - 1000, now - 100),
+            )
+
+    feed = HyperliquidFeed(cfg.memecoins)
+    c1_hi, c5_hi, c15_hi, c1h_hi = _make_max_bull_dataset(1.0, direction=1)
+    feed.active_coins = ["USELESS", "DOGE", "MELANIA"]
     feed.markets = {
-        "MELANIA": {
-            "coin": "MELANIA",
-            "mark_px": 1.0,
-            "day_volume_usd": 1_200_000.0,
-            "funding_rate": 0.0,
-            "max_leverage": 6,
-            "sz_decimals": 1,
-            "listing_age_days": 45,
-            "is_new_token": True,
-            "change_15m_pct": 1.5,
-            "updated_at": now,
-        },
         "USELESS": {
-            "coin": "USELESS",
-            "mark_px": 0.5,
-            "day_volume_usd": 800_000.0,
-            "funding_rate": 0.0,
-            "max_leverage": 3,
-            "sz_decimals": 0,
-            "listing_age_days": 60,
-            "is_new_token": True,
-            "change_15m_pct": 1.5,
-            "updated_at": now,
+            "coin": "USELESS", "mark_px": c5_hi[-1]["c"], "day_volume_usd": 900_000.0,
+            "funding_rate": 0.0, "max_leverage": 3, "sz_decimals": 0, "listing_age_days": 60,
+            "is_new_token": False, "change_15m_pct": 1.2, "updated_at": now,
+        },
+        "DOGE": {
+            "coin": "DOGE", "mark_px": c5_hi[-1]["c"], "day_volume_usd": 35_000_000.0,
+            "funding_rate": 0.0, "max_leverage": 10, "sz_decimals": 0, "listing_age_days": 365,
+            "is_new_token": False, "change_15m_pct": 1.2, "updated_at": now,
+        },
+        "MELANIA": {
+            "coin": "MELANIA", "mark_px": c5_hi[-1]["c"], "day_volume_usd": 300_000.0,  # below $750K gate
+            "funding_rate": 0.0, "max_leverage": 3, "sz_decimals": 1, "listing_age_days": 60,
+            "is_new_token": False, "change_15m_pct": 1.2, "updated_at": now,
         },
     }
-    feed.candles_1m = {
-        "MELANIA": _make_ema_cross_candles(1.0, count=90, bull_cross=True),
-        "USELESS": _make_ema_cross_candles(0.5, count=90, bull_cross=True),
-    }
-    feed.candles_5m = dict(feed.candles_1m)
+    for coin in ("USELESS", "DOGE", "MELANIA"):
+        feed.candles_1m[coin] = list(c1_hi)
+        feed.candles_5m[coin] = list(c5_hi)
+        feed.candles_15m[coin] = list(c15_hi)
+        feed.candles_1h[coin] = list(c1h_hi)
 
-    books = {
-        "MELANIA": _make_l2_book(1.0, spread_bps=6.0, level_usd=5000.0),
-        "USELESS": _make_l2_book(0.5, spread_bps=6.0, level_usd=5000.0),
-    }
+    books = {c: _make_l2_book(c5_hi[-1]["c"], spread_bps=5.0, level_usd=5000.0) for c in feed.active_coins}
 
-    trader = PaperTrader(db, feed, champ_cfg, cfg)
+    trader = PaperTrader(db, feed, build_max_bot_config(), cfg)
     trader.step_sync(now=now, books_by_coin=books)
     snap = trader.get_snapshot()
 
-    # Primary stays idle with a clear LIQUIDITY_GATE event; Shadow picks highest-volume eligible coin (MELANIA $1.2M > USELESS $800K)!
-    assert len(snap["variants"]["primary"]["open_positions"]) == 0
-    assert any(e["event_type"] == "LIQUIDITY_GATE" for e in snap["variants"]["primary"]["recent_events"])
-    assert len(snap["variants"]["shadow"]["open_positions"]) == 1
-    assert snap["variants"]["shadow"]["open_positions"][0]["coin"] == "MELANIA"
-    assert snap["variants"]["shadow"]["total_fees_usd"] > 0
-    assert snap["variants"]["shadow"]["total_slippage_usd"] > 0
+    # Legacy primary/shadow rows archived and removed; only 'max' active starting from ₹2,000
+    assert list(snap["variants"].keys()) == ["max"]
+    assert db.conn.execute("SELECT COUNT(*) FROM paper_legacy_archive").fetchone()[0] == 2
+    assert db.conn.execute("SELECT COUNT(*) FROM paper_accounts WHERE variant IN ('primary', 'shadow')").fetchone()[0] == 0
 
-    # Once a liquid watchlist perp (DOGE $20M) clears $3M, Primary rotates into it automatically sorted by liquidity!
-    feed.active_coins.append("DOGE")
-    feed.markets["DOGE"] = {
-        "coin": "DOGE",
-        "mark_px": 0.2,
-        "day_volume_usd": 20_000_000.0,
-        "funding_rate": 0.0,
-        "max_leverage": 10,
-        "sz_decimals": 0,
-        "listing_age_days": 365,
-        "is_new_token": False,
-        "change_15m_pct": 1.5,
-        "updated_at": now,
-    }
-    feed.candles_1m["DOGE"] = _make_ema_cross_candles(0.2, count=90, bull_cross=True)
-    feed.candles_5m["DOGE"] = feed.candles_1m["DOGE"]
-    books["DOGE"] = _make_l2_book(0.2, spread_bps=6.0, level_usd=5000.0)
-    trader.step_sync(now=now + 1.0, books_by_coin=books)
-    snap_rot = trader.get_snapshot()
-    assert len(snap_rot["variants"]["primary"]["open_positions"]) == 1
-    assert snap_rot["variants"]["primary"]["open_positions"][0]["coin"] == "DOGE"
+    # Highest confluence x liquidity score picks DOGE ($35M) over USELESS ($900K)
+    max_v = snap["variants"]["max"]
+    assert len(max_v["open_positions"]) == 1
+    assert max_v["open_positions"][0]["coin"] == "DOGE"
+    assert max_v["total_fees_usd"] > 0
 
-    # Verify persistence across new DB + PaperTrader instance
+    # Subsequent restart must preserve 'max' ledger (NOT wipe it!)
     db.close()
     db2 = TournamentDB(db_path)
-    trader2 = PaperTrader(db2, feed, champ_cfg, cfg)
+    trader2 = PaperTrader(db2, feed, build_max_bot_config(), cfg)
     snap2 = trader2.get_snapshot()
-    assert len(snap2["variants"]["shadow"]["open_positions"]) == 1
+    assert len(snap2["variants"]["max"]["open_positions"]) == 1
+    assert snap2["variants"]["max"]["open_positions"][0]["coin"] == "DOGE"
 
-    # Simulate sub-second WebSocket allMids pump +9% -> triggers TAKE_PROFIT!
-    feed.markets["MELANIA"]["mark_px"] = 1.095
-    asyncio.run(trader2.on_mids_tick({"MELANIA": 1.095}, now + 5))
+    # Simulate sub-second WebSocket TAKE_PROFIT exit
+    tp_px = float(db2.conn.execute("SELECT take_profit_price FROM paper_positions WHERE variant = 'max'").fetchone()[0]) * 1.005
+    feed.markets["DOGE"]["mark_px"] = tp_px
+    asyncio.run(trader2.on_mids_tick({"DOGE": tp_px}, now + 10))
     snap3 = trader2.get_snapshot()
-    assert len(snap3["variants"]["shadow"]["open_positions"]) == 0
-    assert snap3["variants"]["shadow"]["wins"] == 1
-    assert snap3["variants"]["shadow"]["exit_reason_counts"].get("TAKE_PROFIT") == 1
-    assert snap3["variants"]["shadow"]["total_return_pct"] > 0
+    assert len(snap3["variants"]["max"]["open_positions"]) == 0
+    assert snap3["variants"]["max"]["wins"] == 1
+    assert snap3["variants"]["max"]["exit_reason_counts"].get("TAKE_PROFIT") == 1
+    assert snap3["variants"]["max"]["total_return_pct"] > 0
     db2.close()
 
 
-def test_paper_trader_trailing_stop_and_drawdown_breaker(tmp_path):
+def test_max_breakeven_delayed_trail_timestop_and_history_windows(tmp_path):
     cfg = TournamentConfig()
-    db = TournamentDB(tmp_path / "trail.db")
-    champ_cfg = load_champion_config(db_path=tmp_path / "no.db", bot_id=67)
-    assert champ_cfg["name"] == "SavageBlade"
+    db = TournamentDB(tmp_path / "exits.db")
     feed = HyperliquidFeed(cfg.memecoins)
     now = 1_800_000_000.0
-
+    c1, c5, c15, c1h = _make_max_bull_dataset(1.0, direction=1)
     feed.active_coins = ["kBONK"]
     feed.markets = {
         "kBONK": {
-            "coin": "kBONK",
-            "mark_px": 1.0,
-            "day_volume_usd": 15_000_000.0,
-            "funding_rate": 0.0,
-            "max_leverage": 10,
-            "sz_decimals": 0,
-            "listing_age_days": 120,
-            "is_new_token": False,
-            "change_15m_pct": 1.2,
-            "updated_at": now,
+            "coin": "kBONK", "mark_px": c5[-1]["c"], "day_volume_usd": 15_000_000.0,
+            "funding_rate": 0.0, "max_leverage": 10, "sz_decimals": 0, "listing_age_days": 120,
+            "is_new_token": False, "change_15m_pct": 1.2, "updated_at": now,
         }
     }
-    feed.candles_1m = {"kBONK": _make_ema_cross_candles(1.0, count=90, bull_cross=True)}
-    feed.candles_5m = dict(feed.candles_1m)
-    books = {"kBONK": _make_l2_book(1.0, spread_bps=4.0, level_usd=5000.0)}
+    feed.candles_1m["kBONK"] = c1
+    feed.candles_5m["kBONK"] = c5
+    feed.candles_15m["kBONK"] = c15
+    feed.candles_1h["kBONK"] = c1h
+    books = {"kBONK": _make_l2_book(c5[-1]["c"], spread_bps=4.0, level_usd=5000.0)}
 
-    trader = PaperTrader(db, feed, champ_cfg, cfg)
+    trader = PaperTrader(db, feed, build_max_bot_config(), cfg)
     trader.step_sync(now=now, books_by_coin=books)
-    assert len(trader.get_snapshot()["variants"]["primary"]["open_positions"]) == 1
+    pos = db.conn.execute("SELECT * FROM paper_positions WHERE variant = 'max'").fetchone()
+    assert pos is not None
+    entry = float(pos["entry_price"])
 
-    # Price rallies +4% (peak 1.04) then drops -3% to 1.008 -> breaches 2.62% trailing stop!
-    feed.markets["kBONK"]["mark_px"] = 1.04
+    # 1. Small +0.5% wiggle must NOT arm trailing stop (unlike old SavageBlade's +0.4% bug)
+    feed.markets["kBONK"]["mark_px"] = entry * 1.005
     trader.check_exits(now + 2, books_by_coin=books)
-    assert len(trader.get_snapshot()["variants"]["primary"]["open_positions"]) == 1
-
-    feed.markets["kBONK"]["mark_px"] = 1.005
+    feed.markets["kBONK"]["mark_px"] = entry * 0.992
     trader.check_exits(now + 4, books_by_coin=books)
-    snap = trader.get_snapshot()
-    assert len(snap["variants"]["primary"]["open_positions"]) == 0
-    assert snap["variants"]["primary"]["exit_reason_counts"].get("TRAILING_STOP") == 1
+    assert len(trader.get_snapshot()["variants"]["max"]["open_positions"]) == 1
 
-    # Test wide spread blocks primary entry
-    wide = {"kBONK": _make_l2_book(1.0, spread_bps=80.0, level_usd=5000.0)}
+    # 2. Move +1.9% -> arms BREAKEVEN_STOP (entry + 0.55%), then pull back through +0.55% lock -> exits via BREAKEVEN_STOP
+    feed.markets["kBONK"]["mark_px"] = entry * 1.019
+    trader.check_exits(now + 6, books_by_coin=books)
+    feed.markets["kBONK"]["mark_px"] = entry * 1.0052
+    trader.check_exits(now + 8, books_by_coin=books)
+    snap = trader.get_snapshot()["variants"]["max"]
+    assert len(snap["open_positions"]) == 0
+    assert snap["exit_reason_counts"].get("BREAKEVEN_STOP") == 1
+    assert snap["wins"] == 1  # Net positive after fees thanks to +0.55% breakeven lock!
+
+    # 3. Verify wide spread blocks entry & delayed TRAILING_STOP works after +3.5% move
+    wide = {"kBONK": _make_l2_book(c5[-1]["c"], spread_bps=80.0, level_usd=5000.0)}
     trader.step_sync(now=now + 100, books_by_coin=wide)
-    assert len(trader.get_snapshot()["variants"]["primary"]["open_positions"]) == 0
-    assert trader.get_snapshot()["variants"]["primary"]["guard_blocks"] >= 1
+    assert len(trader.get_snapshot()["variants"]["max"]["open_positions"]) == 0
+    assert trader.get_snapshot()["variants"]["max"]["guard_blocks"] >= 1
 
-    # Test daily drawdown breaker pauses account
+    feed.markets["kBONK"]["mark_px"] = c5[-1]["c"]
+    trader.step_sync(now=now + 170, books_by_coin=books)
+    pos2 = db.conn.execute("SELECT * FROM paper_positions WHERE variant = 'max'").fetchone()
+    assert pos2 is not None
+    entry2 = float(pos2["entry_price"])
+    feed.markets["kBONK"]["mark_px"] = entry2 * 1.036  # arms both BE and delayed trailing stop
+    trader.check_exits(now + 172, books_by_coin=books)
+    feed.markets["kBONK"]["mark_px"] = entry2 * 1.015  # pullback triggers TRAILING_STOP (still profitable!)
+    trader.check_exits(now + 174, books_by_coin=books)
+    snap2 = trader.get_snapshot()["variants"]["max"]
+    assert snap2["exit_reason_counts"].get("TRAILING_STOP") == 1
+    assert snap2["wins"] == 2
+
+    # 4. Verify TIME_STOP triggers after 240m of chop & sets per-coin cooldown
+    feed.markets["kBONK"]["mark_px"] = c5[-1]["c"]
+    trader.step_sync(now=now + 300, books_by_coin=books)
+    pos3 = db.conn.execute("SELECT * FROM paper_positions WHERE variant = 'max'").fetchone()
+    assert pos3 is not None
+    feed.markets["kBONK"]["mark_px"] = float(pos3["entry_price"]) * 1.001
+    trader.check_exits(now + 300 + 245 * 60, books_by_coin=books)
+    snap3 = trader.get_snapshot()["variants"]["max"]
+    assert snap3["exit_reason_counts"].get("TIME_STOP") == 1
+    # Immediately after TIME_STOP, kBONK is on 45m cooldown so no immediate re-entry
+    trader.step_sync(now=now + 300 + 245 * 60 + 120, books_by_coin=books)
+    assert len(trader.get_snapshot()["variants"]["max"]["open_positions"]) == 0
+
+    # 5. Multi-day equity history spans >4h without LIMIT 240 truncation
+    with db.conn:
+        for i in range(360):
+            ts = now + i * 1800.0  # 30-min intervals over 7.5 days
+            db.conn.execute(
+                "INSERT INTO paper_equity_history (variant, equity_usd, unrealized_pnl_usd, drawdown_pct, timestamp) VALUES ('max', ?, 0.0, 0.0, ?)",
+                (21.5 + (i % 10) * 0.05, ts),
+            )
+    snap4 = trader.get_snapshot()["variants"]["max"]
+    assert len(snap4["equity_history"]) <= 240
+    span_hours = (snap4["equity_history"][-1]["timestamp"] - snap4["equity_history"][0]["timestamp"]) / 3600.0
+    assert span_hours > 24.0  # Proves 4h cap is gone!
+    assert "4h" in snap4["equity_history_windows"] and "7d" in snap4["equity_history_windows"]
+
+    # 6. Daily drawdown breaker pauses account (same UTC day)
     with db.conn:
         db.conn.execute(
-            "UPDATE paper_accounts SET realized_pnl_usd = -5.0, equity_usd = 16.48 WHERE variant = 'primary'"
+            "UPDATE paper_accounts SET realized_pnl_usd = -5.0, equity_usd = 16.48 WHERE variant = 'max'"
         )
-    trader.step_sync(now=now + 105, books_by_coin=books)
-    assert trader.get_snapshot()["variants"]["primary"]["status"] == "PAUSED_DRAWDOWN"
+    trader.step_sync(now=now + 20_000, books_by_coin=books)
+    assert trader.get_snapshot()["variants"]["max"]["status"] == "PAUSED_DRAWDOWN"
+    assert len(downsample_history([{"equity_usd": i, "timestamp": i} for i in range(500)], 100)) <= 101
     db.close()
 
 
 def test_live_runner_testnet_reconciliation_and_subsecond_exits(tmp_path, monkeypatch):
     monkeypatch.setenv("HL_USE_TESTNET", "true")
     cfg = TournamentConfig()
-    champ_cfg = load_champion_config(db_path=tmp_path / "no.db", bot_id=67)
-    runner = LiveChampionRunner(champ_cfg, cfg=cfg, dry_run=False, state_path=tmp_path / "live_state.json")
+    max_cfg = load_champion_config()
+    assert max_cfg["name"] == "Max"
+    runner = LiveChampionRunner(max_cfg, cfg=cfg, dry_run=False, state_path=tmp_path / "live_state.json")
     assert runner.use_testnet is True
     assert "hyperliquid-testnet.xyz" in runner.feed.info_url
     assert "hyperliquid-testnet.xyz" in runner.feed.ws_url
 
-    # Verify Hyperliquid trigger price rounding <= 5 sig-figs
     assert format_hl_trigger_price(0.01234567, sz_decimals=0) == 0.012346
     assert format_hl_trigger_price(1.23456, sz_decimals=2) == 1.2346
 
@@ -284,43 +400,39 @@ def test_live_runner_testnet_reconciliation_and_subsecond_exits(tmp_path, monkey
     recon = runner.reconcile_positions(now=1_800_000_000.0)
     assert recon["added"] == ["kBONK"]
     assert "kBONK" in runner.tracked_positions
-    assert len(runner._exchange.orders) == 2  # SL + TP exchange triggers placed!
+    assert len(runner._exchange.orders) == 2
 
-    # Sub-second WebSocket allMids rally then pullback triggers TRAILING_STOP close
-    runner.feed.markets["kBONK"]["mark_px"] = 0.105
-    asyncio.run(runner.on_mids_tick({"kBONK": 0.105}, 1_800_000_002.0))
+    # Sub-second WebSocket allMids rally (+3.5% arms delayed trail) then pullback triggers TRAILING_STOP close
+    runner.feed.markets["kBONK"]["mark_px"] = 0.1035
+    asyncio.run(runner.on_mids_tick({"kBONK": 0.1035}, 1_800_000_002.0))
     assert "kBONK" in runner.tracked_positions
 
-    runner.feed.markets["kBONK"]["mark_px"] = 0.101
-    asyncio.run(runner.on_mids_tick({"kBONK": 0.101}, 1_800_000_004.0))
+    runner.feed.markets["kBONK"]["mark_px"] = 0.1010
+    asyncio.run(runner.on_mids_tick({"kBONK": 0.1010}, 1_800_000_004.0))
     assert "kBONK" not in runner.tracked_positions
     assert runner._exchange.closed == ["kBONK"]
     assert runner._exchange.cancelled == [("kBONK", 999)]
 
 
-def test_public_api_redacts_secrets_preserves_paper_and_no_tournament_heartbeat(tmp_path, monkeypatch):
+def test_public_api_redacts_secrets_preserves_paper_and_no_tournament_heartbeat(tmp_path):
     cfg = TournamentConfig()
     engine = ArenaEngine(cfg=cfg, db_path=tmp_path / "arena.db")
     asyncio.run(engine.initialize(reset_db=False))
 
-    # 1. Tournament heartbeat must NOT be in run_loop
     import inspect
     loop_src = inspect.getsource(ArenaEngine.run_loop)
     assert "notify_heartbeat" not in loop_src
 
-    # 2. Paper trader initialized & preserved across restore_from_snapshot
     assert engine.paper_trader is not None
     with engine.db.conn:
-        engine.db.conn.execute("UPDATE paper_accounts SET wins = 7 WHERE variant = 'primary'")
-    snap_path = tmp_path / "snap.json"
+        engine.db.conn.execute("UPDATE paper_accounts SET wins = 7 WHERE variant = 'max'")
     from config import RESTORE_SNAPSHOT_PATH
     if RESTORE_SNAPSHOT_PATH.exists():
         snap = json.loads(RESTORE_SNAPSHOT_PATH.read_text(encoding="utf-8"))
         engine.db.restore_from_snapshot(snap)
-        wins_row = engine.db.conn.execute("SELECT wins FROM paper_accounts WHERE variant = 'primary'").fetchone()
+        wins_row = engine.db.conn.execute("SELECT wins FROM paper_accounts WHERE variant = 'max'").fetchone()
         assert wins_row["wins"] == 7
 
-    # 3. Public HTTP endpoints must redact ALL strategy secrets
     async def _check_http():
         app = engine.build_web_app()
         async with TestClient(TestServer(app)) as client:
@@ -328,6 +440,7 @@ def test_public_api_redacts_secrets_preserves_paper_and_no_tournament_heartbeat(
             assert r_state.status == 200
             body = await r_state.text()
             for secret in (
+                "max_ensemble",
                 "ema_crossover_trend",
                 "ema_fast",
                 "ema_slow",
@@ -338,15 +451,16 @@ def test_public_api_redacts_secrets_preserves_paper_and_no_tournament_heartbeat(
                 "trailing_stop_pct",
                 "stop_loss_price",
                 "take_profit_price",
-                "position_size_pct",
+                "breakeven_trigger_pct",
+                "trail_activate_pct",
                 "preferred_coins",
+                "MAX_BRK5M",
             ):
                 assert secret not in body, f"Secret leaked in /api/state: {secret}"
 
             data = json.loads(body)
             assert "paper" in data
-            assert "primary" in data["paper"]["variants"]
-            assert "shadow" in data["paper"]["variants"]
+            assert list(data["paper"]["variants"].keys()) == ["max"]
             assert all("config" not in b for b in data["bots"])
 
             r_bot = await client.get("/api/bot/67")
@@ -360,27 +474,50 @@ def test_public_api_redacts_secrets_preserves_paper_and_no_tournament_heartbeat(
             r_paper = await client.get("/api/paper")
             assert r_paper.status == 200
             paper_data = await r_paper.json()
-            assert "primary" in paper_data["variants"]
+            assert "max" in paper_data["variants"]
 
     asyncio.run(_check_http())
     engine.db.close()
 
 
-def test_frontend_ui_separation_and_no_secret_leaks():
+def test_frontend_ui_red_black_max_and_no_secret_leaks():
     html_text = (WEB_GUI_DIR / "index.html").read_text(encoding="utf-8")
     js_text = (WEB_GUI_DIR / "app.js").read_text(encoding="utf-8")
     css_text = (WEB_GUI_DIR / "styles.css").read_text(encoding="utf-8")
 
-    # Separate Paper Trading vs Tournament Archive modes
+    # Separate Max Live Paper vs Season 1 Archive modes
     assert 'data-mode="paper"' in html_text
     assert 'data-mode="archive"' in html_text
-    assert "Paper Trading" in html_text
-    assert "Tournament Archive" in html_text
+    assert "Max Live Paper" in html_text
+    assert "Season 1 Archive" in html_text
+    assert 'data-window="7d"' in html_text
+    assert 'data-window="all"' in html_text
+
+    # Red & black obsidian theme tokens + distinct gain/loss readability tokens
+    assert "#050507" in css_text
+    assert "#e11d48" in css_text.lower()
+    assert "#22c55e" in css_text.lower()
+    assert "#fb923c" in css_text.lower()
 
     # No Strategy Configuration JSON box or raw secret leaks in frontend
     assert "modal-json" not in html_text
     assert "modal-json" not in js_text
-    for secret in ("ema_crossover_trend", "ema_fast", "ema_slow", "trend_confirm_pct", "4.36", "8.28", "2.62", "65.13"):
+    for secret in (
+        "max_ensemble",
+        "ema_crossover_trend",
+        "ema_fast",
+        "ema_slow",
+        "trend_confirm_pct",
+        "FARTCOINFrenzy",
+        "PepeReaper",
+        "KraitFade",
+        "MeanRevertBlade",
+        "AlphaOracle",
+        "4.36",
+        "8.28",
+        "2.62",
+        "65.13",
+    ):
         assert secret not in html_text
         assert secret not in js_text
     assert len(css_text) > 1000
@@ -425,27 +562,23 @@ def test_live_same_day_cooldown_reset_and_order_error_guards(tmp_path, monkeypat
     runner._exchange = FakeExchange()
     runner.feed.markets["kBONK"] = {"coin": "kBONK", "mark_px": 1.0, "sz_decimals": 0, "is_new_token": False}
 
-    # Verify SL/TP triggers have 5% slippage cushion on limit_px (different from triggerPx)
     rec = runner._build_position_record("kBONK", "LONG", 1.0, 20.0, 10.0, 6, False, now)
     assert runner._place_tpsl_triggers(rec) is True
     for _, _, _, limit_px, otype, reduce_only in runner._exchange.orders:
         assert reduce_only is True
         trig_px = otype["trigger"]["triggerPx"]
-        assert limit_px < trig_px  # Selling to close LONG -> limit_px below triggerPx for fill room
+        assert limit_px < trig_px
 
-    # Verify rejected market_close keeps position tracked
     runner.tracked_positions["kBONK"] = rec
     runner._exchange.reject_close = True
     assert asyncio.run(runner._execute_close("kBONK", "STOP_LOSS", 85.0, now)) is False
     assert "kBONK" in runner.tracked_positions
 
-    # Trigger daily drawdown breaker (equity 85 <= -12% from 100)
     runner._exchange.reject_close = False
     paused = asyncio.run(runner.check_daily_drawdown_breaker(85.0, [{"coin": "kBONK"}], now=1_800_000_000.0))
     assert paused is True
     assert runner.cooldown_until > 1_800_000_000.0
 
-    # After cooldown expires on SAME UTC day, daily_start_equity_usd must reset to 85.0 and resume!
     after_cd = runner.cooldown_until + 5.0
     resumed_paused = asyncio.run(runner.check_daily_drawdown_breaker(85.0, [], now=after_cd))
     assert resumed_paused is False
@@ -456,67 +589,56 @@ def test_live_same_day_cooldown_reset_and_order_error_guards(tmp_path, monkeypat
 def test_paper_trader_roundtrip_entry_fee_and_targeted_l2book(tmp_path):
     cfg = TournamentConfig()
     db = TournamentDB(tmp_path / "rt_fee.db")
-    champ_cfg = load_champion_config(db_path=tmp_path / "no.db", bot_id=67)
     feed = HyperliquidFeed(cfg.memecoins)
     now = 1_800_000_000.0
+    c1, c5, c15, c1h = _make_max_bull_dataset(1.0, direction=1)
+    flat = [{"t": float(i * 60000), "o": 0.2, "h": 0.2, "l": 0.2, "c": 0.2, "v": 100.0} for i in range(90)]
+
     feed.active_coins = ["kBONK", "DOGE"]
     feed.markets = {
         "kBONK": {
-            "coin": "kBONK",
-            "mark_px": 1.0,
-            "day_volume_usd": 15_000_000.0,
-            "funding_rate": 0.0,
-            "max_leverage": 10,
-            "sz_decimals": 0,
-            "listing_age_days": 120,
-            "is_new_token": False,
-            "change_15m_pct": 1.2,
-            "updated_at": now,
+            "coin": "kBONK", "mark_px": c5[-1]["c"], "day_volume_usd": 15_000_000.0,
+            "funding_rate": 0.0, "max_leverage": 10, "sz_decimals": 0, "listing_age_days": 120,
+            "is_new_token": False, "change_15m_pct": 1.2, "updated_at": now,
         },
         "DOGE": {
-            "coin": "DOGE",
-            "mark_px": 0.2,
-            "day_volume_usd": 15_000_000.0,
-            "funding_rate": 0.0,
-            "max_leverage": 10,
-            "sz_decimals": 0,
-            "listing_age_days": 120,
-            "is_new_token": False,
-            "change_15m_pct": 0.1,
-            "updated_at": now,
+            "coin": "DOGE", "mark_px": 0.2, "day_volume_usd": 15_000_000.0,
+            "funding_rate": 0.0, "max_leverage": 10, "sz_decimals": 0, "listing_age_days": 120,
+            "is_new_token": False, "change_15m_pct": 0.1, "updated_at": now,
         },
     }
-    feed.candles_1m = {
-        "kBONK": _make_ema_cross_candles(1.0, count=90, bull_cross=True),
-        "DOGE": [{"t": float(i * 60000), "o": 0.2, "h": 0.2, "l": 0.2, "c": 0.2, "v": 100.0} for i in range(90)],
-    }
-    feed.candles_5m = dict(feed.candles_1m)
+    feed.candles_1m = {"kBONK": c1, "DOGE": flat}
+    feed.candles_5m = {"kBONK": c5, "DOGE": flat}
+    feed.candles_15m = {"kBONK": c15, "DOGE": flat}
+    feed.candles_1h = {"kBONK": c1h, "DOGE": flat}
 
     fetched_coins = []
+
     async def fake_fetch_l2(_session, coin, max_age_sec=2.0):
         fetched_coins.append(coin)
         book = _make_l2_book(feed.markets[coin]["mark_px"], spread_bps=4.0, level_usd=5000.0)
         feed.l2_books[coin] = book
         return book
+
     feed.fetch_l2_book = fake_fetch_l2  # type: ignore
 
-    trader = PaperTrader(db, feed, champ_cfg, cfg)
-    import aiohttp
+    trader = PaperTrader(db, feed, build_max_bot_config(), cfg)
+
     async def _run_tick():
         async with aiohttp.ClientSession() as session:
             await trader.step_async(session, now=now)
+
     asyncio.run(_run_tick())
 
     # Only kBONK had an active signal; DOGE had no signal so l2Book must NOT be fetched for DOGE
     assert fetched_coins == ["kBONK"]
 
-    # Force a tiny gross gain that is STILL net-negative after entry+exit fees (~0.09% round-trip + slippage)
-    pos = db.conn.execute("SELECT * FROM paper_positions WHERE variant = 'primary'").fetchone()
+    pos = db.conn.execute("SELECT * FROM paper_positions WHERE variant = 'max'").fetchone()
     assert pos is not None
     tiny_up = float(pos["entry_price"]) * 1.0002
     trader._close_position(pos, tiny_up, "CLOSE", "MANUAL_CLOSE", now + 10, liquidated=False, book=None)
-    trader._recompute_account("primary", now + 10, record_history=True)
-    snap = trader.get_snapshot()["variants"]["primary"]
+    trader._recompute_account("max", now + 10, record_history=True)
+    snap = trader.get_snapshot()["variants"]["max"]
     assert snap["losses"] == 1
     assert snap["wins"] == 0
     assert snap["per_coin_stats"][0]["net_pnl_usd"] < 0
