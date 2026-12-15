@@ -362,9 +362,6 @@ def test_public_api_redacts_secrets_preserves_paper_and_no_tournament_heartbeat(
             paper_data = await r_paper.json()
             assert "primary" in paper_data["variants"]
 
-            r_x = await client.get("/api/x-posts")
-            assert r_x.status == 404
-
     asyncio.run(_check_http())
     engine.db.close()
 

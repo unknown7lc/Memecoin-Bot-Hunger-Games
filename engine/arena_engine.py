@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import html
 import json
 import math
 import os
@@ -29,12 +28,10 @@ from config import (  # noqa: E402
     RESTORE_SNAPSHOT_PATH,
     TAKER_FEE_RATE,
     WEB_GUI_DIR,
-    X_POSTS_DIR,
     TournamentConfig,
 )
 from engine.champion_live import load_champion_config  # noqa: E402
 from engine.db import TournamentDB  # noqa: E402
-from engine.generate_bots import generate_100_bots, save_bots  # noqa: E402
 from engine.hyperliquid_feed import HyperliquidFeed  # noqa: E402
 from engine.indicators import evaluate_strategy_signal  # noqa: E402
 from engine.paper_trader import PaperTrader  # noqa: E402
@@ -44,15 +41,6 @@ from engine.public_sanitizer import (  # noqa: E402
     sanitize_public_state,
 )
 from engine.telegram_notifier import TelegramNotifier  # noqa: E402
-from engine.x_content_generator import (  # noqa: E402
-    generate_bracket_reveal_post,
-    generate_champion_post,
-    generate_final4_post,
-    generate_kickoff_post,
-    generate_prelim_post,
-    generate_round_post,
-    generate_upset_post,
-)
 
 ROUND_SEQUENCE = ["PRELIM", "R64", "R32", "S16", "E8", "F4", "FINALE"]
 
@@ -87,7 +75,6 @@ class ArenaEngine:
         self.ws_clients: Set[web.WebSocketResponse] = set()
         self.paper_trader: Optional[PaperTrader] = None
         self._last_trade_ts: Dict[int, float] = {}
-        self._upset_posted: bool = False
         self._round_liquidations: int = 0
         self._running: bool = False
 
@@ -107,13 +94,6 @@ class ArenaEngine:
         except Exception as exc:
             print(f"[Arena] Startup feed warning (will retry in loop): {exc}")
 
-        if not self.bots_path.exists():
-            bots, src = await generate_100_bots(self.cfg, use_ai=True)
-            save_bots(bots, self.bots_path)
-            print(f"[Arena] Generated 100 bots via {src}")
-        else:
-            bots = json.loads(self.bots_path.read_text(encoding="utf-8"))
-
         existing_state = self.db.conn.execute("SELECT * FROM tournament_state WHERE id = 1").fetchone()
         if not reset_db and not existing_state and RESTORE_SNAPSHOT_PATH.exists():
             snap = json.loads(RESTORE_SNAPSHOT_PATH.read_text(encoding="utf-8"))
@@ -126,6 +106,9 @@ class ArenaEngine:
             return
 
         if reset_db or not existing_state:
+            if not self.bots_path.exists():
+                raise FileNotFoundError(f"Bot roster file not found: {self.bots_path}")
+            bots = json.loads(self.bots_path.read_text(encoding="utf-8"))
             now = time.time()
             dur_sec = self.cfg.round_durations_min["PRELIM"] * 60
             self.db.seed_bots(bots, self.cfg.initial_capital_usd)
@@ -143,117 +126,8 @@ class ArenaEngine:
                 f"100 bots entered the Preliminary Arena with ₹{self.cfg.initial_capital_inr:,.0f} (${self.cfg.initial_capital_usd:.2f} USDC) each!",
             )
             self._recompute_bot_metrics(self.cfg.initial_capital_usd, "PRELIM", now)
-            p = generate_kickoff_post(len(bots))
-            await self._push_x_post_telegram(p, view="all")
 
         self._init_paper_trader()
-
-    @staticmethod
-    def _extract_x_copy(path: Path) -> str:
-        raw = path.read_text(encoding="utf-8")
-        if "## Ready-to-Post X Copy" in raw and "## Exact Screenshot" in raw:
-            after = raw.split("## Ready-to-Post X Copy", 1)[1]
-            return after.split("## Exact Screenshot", 1)[0].strip()
-        return raw.strip()
-
-    async def _push_x_post_telegram(
-        self,
-        path: Path,
-        view: str = "all",
-        bot_id: Optional[int] = None,
-    ) -> None:
-        if not self.telegram.enabled:
-            return
-        try:
-            x_copy = self._extract_x_copy(path)
-            dashboard_url = os.getenv(
-                "PUBLIC_DASHBOARD_URL", "https://hunger-games-arena-production.up.railway.app"
-            ).strip()
-
-            # Option A: Cloudflare Browser Rendering REST API (free tier) — capture all 3 views
-            cf_acc = os.getenv("CF_ACCOUNT_ID", "").strip()
-            cf_tok = os.getenv("CF_API_TOKEN", "").strip()
-            if cf_acc and cf_tok and dashboard_url:
-                views_to_capture = ["bracket", "leaderboard", "inspector"] if view == "all" else [view]
-                cf_url = f"https://api.cloudflare.com/client/v4/accounts/{cf_acc}/browser-rendering/screenshot"
-                headers = {"Authorization": f"Bearer {cf_tok}", "Content-Type": "application/json"}
-                photos: List[tuple[str, bytes]] = []
-                try:
-                    async with aiohttp.ClientSession() as session:
-                        for v in views_to_capture:
-                            if v == "bracket":
-                                tab_js = (
-                                    "setTimeout(() => {"
-                                    " const br = document.querySelector('button.tab-btn[data-tab=\"bracket\"]');"
-                                    " if (br) br.click();"
-                                    " const z = document.getElementById('zoom-fit-btn');"
-                                    " if (z && z.textContent.includes('Compact')) z.click();"
-                                    "}, 1200);"
-                                )
-                            elif v == "leaderboard":
-                                tab_js = (
-                                    "setTimeout(() => {"
-                                    " const lb = document.querySelector('button.tab-btn[data-tab=\"leaderboard\"]');"
-                                    " if (lb) lb.click();"
-                                    "}, 1200);"
-                                )
-                            else:
-                                tab_js = (
-                                    "setTimeout(() => {"
-                                    " const lb = document.querySelector('button.tab-btn[data-tab=\"leaderboard\"]');"
-                                    " if (lb) lb.click();"
-                                    f" setTimeout(() => {{ const r = document.querySelector('#leaderboard-body tr[data-bot-id=\"{bot_id or ''}\"]') || document.querySelector('#leaderboard-body tr[data-bot-id]'); if (r) r.click(); }}, 450);"
-                                    "}, 1200);"
-                                )
-                            cf_payload = {
-                                "url": dashboard_url,
-                                "viewport": {"width": 1680, "height": 950, "deviceScaleFactor": 2},
-                                "gotoOptions": {"waitUntil": "networkidle0", "timeout": 30000},
-                                "addScriptTag": [{"content": tab_js}],
-                                "waitForTimeout": 2600,
-                            }
-                            async with session.post(cf_url, json=cf_payload, headers=headers, timeout=45) as resp:
-                                if resp.status == 200 and resp.content_type.startswith("image/"):
-                                    photos.append((v, await resp.read()))
-                                else:
-                                    break
-                    if photos and await self.telegram.send_media_group(photos, caption=x_copy):
-                        return
-                except Exception:
-                    pass
-
-            # Option B: GitHub Actions Playwright dispatch (Student Pro 3,000 min/mo free)
-            gh_tok = os.getenv("GH_DISPATCH_TOKEN", "").strip()
-            gh_repo = os.getenv("GH_REPO", "unknown7lc/Memecoin-Bot-Hunger-Games").strip()
-            if gh_tok and gh_repo and dashboard_url:
-                try:
-                    gh_url = f"https://api.github.com/repos/{gh_repo}/dispatches"
-                    gh_headers = {
-                        "Authorization": f"Bearer {gh_tok}",
-                        "Accept": "application/vnd.github+json",
-                        "X-GitHub-Api-Version": "2022-11-28",
-                    }
-                    gh_payload = {
-                        "event_type": "x-milestone",
-                        "client_payload": {
-                            "view": "all",
-                            "bot_id": str(bot_id) if bot_id else "",
-                            "caption": x_copy[:1000],
-                            "url": dashboard_url,
-                        },
-                    }
-                    async with aiohttp.ClientSession() as session:
-                        async with session.post(gh_url, json=gh_payload, headers=gh_headers, timeout=15) as resp:
-                            if resp.status in (200, 204):
-                                return
-                except Exception:
-                    pass
-
-            # Option C: Fallback text delivery if screenshot triggers aren't configured
-            text = html.escape(path.read_text(encoding="utf-8")[:3500])
-            await self.telegram.send(f"<b>X Draft Ready ({html.escape(path.name)})</b>\n\n{text}")
-        except Exception:
-            pass
 
     def _sync_market_snapshot(self) -> None:
         with self.db.conn:
@@ -1091,13 +965,7 @@ class ArenaEngine:
                 f"Preliminary complete! #1 {seed_map[1]['name']} ({seed_map[1]['pnl_pct']:+.2f}%) leads 64 survivors. 36 bots eliminated.",
             )
             top5 = [seed_map[i] for i in range(1, 6)]
-            p1 = generate_prelim_post(
-                seed_map[1]["name"], seed_map[1]["pnl_pct"], seed_map[64]["name"], seed_map[64]["pnl_pct"]
-            )
-            p2 = generate_bracket_reveal_post(seed_map[1]["name"], seed_map[1]["pnl_pct"], seed_map[64]["name"])
             await self.telegram.notify_prelim_finished(top5, seed_map[64], seed_map[100], self.cfg.usd_inr_rate)
-            await self._push_x_post_telegram(p1, view="all")
-            await self._push_x_post_telegram(p2, view="bracket")
             self._round_liquidations = 0
             return next_round
 
@@ -1151,17 +1019,6 @@ class ArenaEngine:
                     if gap > biggest_upset_gap:
                         biggest_upset_gap = gap
                         biggest_upset_msg = f"#{winner['seed']} {winner['name']} knocked out #{loser['seed']} {loser['name']} ({winner['pnl_pct']:+.2f}% vs {loser['pnl_pct']:+.2f}%)"
-                    if not self._upset_posted:
-                        self._upset_posted = True
-                        up_path = generate_upset_post(
-                            int(winner["seed"]),
-                            winner["name"],
-                            int(loser["seed"]),
-                            loser["name"],
-                            "MEMECOIN",
-                            int(winner["preferred_leverage"]),
-                        )
-                        await self._push_x_post_telegram(up_path, view="all", bot_id=int(winner["id"]))
 
         self._record_round_completion(
             current_round,
@@ -1201,16 +1058,9 @@ class ArenaEngine:
                 bot_id=champ["id"],
                 seed=champ["seed"],
             )
-            champ_path = generate_champion_post(
-                champ["name"],
-                champ["archetype"],
-                self.cfg.initial_capital_inr,
-                initial_usd,
-            )
             await self.telegram.notify_round_completed(
                 current_round, 1, biggest_upset_msg, self._round_liquidations
             )
-            await self._push_x_post_telegram(champ_path, view="all", bot_id=int(champ["id"]))
             self._round_liquidations = 0
             return "CHAMPION"
 
@@ -1246,21 +1096,6 @@ class ArenaEngine:
                     """,
                     (next_round, m_idx, wa["id"], wb["id"], wa["seed"], wb["seed"], initial_usd, initial_usd, now),
                 )
-
-        if next_round == "F4":
-            f4_path = generate_final4_post(winners)
-            await self._push_x_post_telegram(f4_path, view="all")
-        else:
-            top_w = max(winners, key=lambda b: float(b.get("pnl_pct", 0.0)))
-            rnd_path = generate_round_post(
-                current_round,
-                len(winners),
-                top_w["name"],
-                float(top_w.get("pnl_pct", 0.0)),
-                self._round_liquidations,
-                biggest_upset_msg,
-            )
-            await self._push_x_post_telegram(rnd_path, view="all")
 
         dur_sec = self.cfg.round_durations_min[next_round] * 60
         self.db.upsert_tournament_state(
@@ -1415,24 +1250,6 @@ class ArenaEngine:
                 self.ws_clients.discard(ws)
             return ws
 
-        async def handle_x_posts(request: web.Request) -> web.Response:
-            if not self._is_admin_request(request):
-                return web.json_response({"error": "Not found"}, status=404)
-            posts = []
-            if X_POSTS_DIR.exists():
-                for fp in sorted(X_POSTS_DIR.glob("*.md")):
-                    raw = fp.read_text(encoding="utf-8")
-                    title = raw.splitlines()[0].lstrip("# ").strip() if raw else fp.stem
-                    copy_part = ""
-                    shot_part = ""
-                    if "## Ready-to-Post X Copy" in raw and "## Exact Screenshot" in raw:
-                        after_copy = raw.split("## Ready-to-Post X Copy", 1)[1]
-                        copy_part, rest = after_copy.split("## Exact Screenshot / Photo to Attach", 1)
-                        copy_part = copy_part.strip()
-                        shot_part = rest.strip()
-                    posts.append({"file": fp.name, "title": title, "copy": copy_part, "screenshot": shot_part})
-            return web.json_response({"posts": posts})
-
         async def handle_index(_: web.Request) -> web.FileResponse:
             return web.FileResponse(WEB_GUI_DIR / "index.html")
 
@@ -1440,7 +1257,6 @@ class ArenaEngine:
         app.router.add_get("/api/state", handle_state)
         app.router.add_get("/api/paper", handle_paper)
         app.router.add_get("/api/bot/{bot_id}", handle_bot)
-        app.router.add_get("/api/x-posts", handle_x_posts)
         app.router.add_get("/ws", handle_ws)
         app.router.add_get("/", handle_index)
         if WEB_GUI_DIR.exists():

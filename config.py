@@ -17,7 +17,6 @@ DB_PATH = (Path(_DATA_DIR) / "tournament.db") if _DATA_DIR else (BASE_DIR / "tou
 LIVE_STATE_PATH = (Path(_DATA_DIR) / "live_state.json") if _DATA_DIR else (BASE_DIR / "live_state.json")
 BOTS_JSON_PATH = BASE_DIR / "engine" / "bots.json"
 RESTORE_SNAPSHOT_PATH = BASE_DIR / "engine" / "restore_snapshot.json"
-X_POSTS_DIR = BASE_DIR / "x_posts"
 WEB_GUI_DIR = BASE_DIR / "web_gui"
 
 HYPERLIQUID_INFO_URL = "https://api.hyperliquid.xyz/info"

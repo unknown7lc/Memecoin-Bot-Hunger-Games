@@ -1,9 +1,24 @@
-"""Tests for 100-bot generation, uniqueness, $10 min notional, and anti-pump-and-dump guardrails."""
+"""Tests for 100-bot roster integrity, uniqueness, $10 min notional, and anti-pump-and-dump guardrails."""
 
-import asyncio
-from config import MIN_ORDER_NOTIONAL_USD, STRATEGY_ARCHETYPES, TournamentConfig
-from engine.generate_bots import _parameter_signature, generate_100_bots
+import json
+from config import BOTS_JSON_PATH, MIN_ORDER_NOTIONAL_USD, STRATEGY_ARCHETYPES, TournamentConfig
 from engine.indicators import evaluate_strategy_signal
+
+
+def _parameter_signature(bot: dict) -> str:
+    core = {
+        "archetype": bot["archetype"],
+        "timeframe": bot["timeframe"],
+        "direction_bias": bot["direction_bias"],
+        "preferred_leverage": bot["preferred_leverage"],
+        "position_size_pct": bot["position_size_pct"],
+        "stop_loss_pct": bot["stop_loss_pct"],
+        "take_profit_pct": bot["take_profit_pct"],
+        "trailing_stop_pct": bot["trailing_stop_pct"],
+        "avoid_new_tokens": bot["avoid_new_tokens"],
+        "params": bot["params"],
+    }
+    return json.dumps(core, sort_keys=True)
 
 
 def _make_candles(prices):
@@ -13,9 +28,9 @@ def _make_candles(prices):
     ]
 
 
-def test_100_unique_bots_generated():
+def test_100_unique_bots_roster():
     cfg = TournamentConfig()
-    bots, _ = asyncio.run(generate_100_bots(cfg=cfg, seed=7, use_ai=False))
+    bots = json.loads(BOTS_JSON_PATH.read_text(encoding="utf-8"))
     assert len(bots) == 100
     assert len({b["name"] for b in bots}) == 100
     assert len({_parameter_signature(b) for b in bots}) == 100

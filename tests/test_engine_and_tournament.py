@@ -4,11 +4,9 @@ import asyncio
 import json
 import time
 
-from config import TAKER_FEE_RATE, TournamentConfig
-from engine import arena_engine
+from config import BOTS_JSON_PATH, TAKER_FEE_RATE, TournamentConfig
 from engine.arena_engine import ArenaEngine, build_standard_bracket_order
 from engine.champion_live import LiveChampionRunner
-from engine.generate_bots import generate_100_bots
 
 
 def _synthetic_candles(base=1.0, count=40, breakout_up=False):
@@ -32,18 +30,12 @@ def test_standard_64_bracket_order():
     assert 1 in order[:32] and 2 in order[32:]
 
 
-def test_full_tournament_progression_and_liquidation(tmp_path, monkeypatch):
+def test_full_tournament_progression_and_liquidation(tmp_path):
     cfg = TournamentConfig()
     db_path = tmp_path / "tournament.db"
     bots_path = tmp_path / "bots.json"
-    x_dir = tmp_path / "x_posts"
-    monkeypatch.setattr(arena_engine, "X_POSTS_DIR", x_dir)
-    monkeypatch.setattr("engine.x_content_generator.X_POSTS_DIR", x_dir)
-    for fn_name in ("generate_kickoff_post", "generate_prelim_post", "generate_bracket_reveal_post", "generate_upset_post", "generate_final4_post", "generate_champion_post", "generate_round_post"):
-        fn = getattr(arena_engine, fn_name)
-        monkeypatch.setattr(arena_engine, fn_name, lambda *a, _fn=fn, **kw: _fn(*a, out_dir=x_dir, **kw))
 
-    bots, _ = asyncio.run(generate_100_bots(cfg=cfg, seed=11, use_ai=False))
+    bots = json.loads(BOTS_JSON_PATH.read_text(encoding="utf-8"))
     bots_path.write_text(json.dumps(bots), encoding="utf-8")
 
     engine = ArenaEngine(cfg=cfg, db_path=db_path, bots_path=bots_path)
@@ -138,11 +130,6 @@ def test_full_tournament_progression_and_liquidation(tmp_path, monkeypatch):
     snap_mid = json.loads((tmp_path / "bots.json").read_text(encoding="utf-8"))
     assert len(snap_mid) == 100
     restored_db.close()
-
-    # Verify X milestone posts were generated
-    assert (x_dir / "02_preliminary_round.md").exists()
-    assert (x_dir / "03_bracket_reveal.md").exists()
-    assert (x_dir / "06_champion_live_launch.md").exists()
     engine.db.close()
 
 

@@ -5,7 +5,7 @@ Autonomous 100-bot meme-coin perpetuals tournament and live Hyperliquid champion
 ## Project Structure
 
 - `config.py` — Tournament settings, Hyperliquid rules (`0.045%` taker fee, `$10.50` min notional guard), FX rate, and anti-pump-and-dump thresholds.
-- `engine/generate_bots.py` — Generates 100 uniquely named bots across 5 archetypes (`Cloudflare Workers AI` / `Groq` free tier + deterministic validator/fallback).
+- `engine/bots.json` & `engine/restore_snapshot.json` — Preserved Season 1 100-bot roster and multi-round tournament archive snapshot.
 - `engine/hyperliquid_feed.py` — Live Hyperliquid REST `/info` (mainnet + testnet), `l2Book` spread/depth slippage guard, WebSocket `allMids` sub-second callbacks, and token risk classifier.
 - `engine/indicators.py` — Pure-Python 1m/3m/5m indicators and mandatory parabolic pump-and-dump blocks.
 - `engine/paper_trader.py` — Persistent SQLite paper-trading ledger for SavageBlade (`primary` live-parity vs `shadow` expanded-universe comparison) with `0.045%` taker fees, simulated/book slippage, SL/TP/trailing stops, and daily drawdown circuit breaker.
@@ -14,14 +14,12 @@ Autonomous 100-bot meme-coin perpetuals tournament and live Hyperliquid champion
 - `engine/telegram_notifier.py` — Phone notifications (live trades, daily drawdown alerts, ₹1,000 kill-switch).
 - `engine/champion_live.py` — Live Hyperliquid runner using a trade-only **Agent Wallet**, startup `user_state` position reconciliation, `allMids` sub-second exit monitoring, exchange-side SL/TP triggers, `l2Book` spread/depth guard, daily drawdown cooldown, and hard-coded **₹1,000 kill-switch**.
 - `web_gui/` — Public dashboard separating **Paper Trading** (flagship vs shadow comparison, equity curve, quant stats, ledger) from **Tournament Archive** (preserved Season 1 64-bot bracket, 1–100 standings, and 7-round podiums).
-- `deploy/azure_setup.sh` — 24/7 Microsoft Azure VM + persistent `DATA_DIR` + `cloudflared` HTTPS/WSS tunnel setup.
 
 ## Quick Start (Windows `cmd`, single-line commands)
 
 ```bat
 .venv\Scripts\python -m pytest -v
-.venv\Scripts\python engine\generate_bots.py --no-ai
-.venv\Scripts\python -m engine.arena_engine --reset
+.venv\Scripts\python -m engine.arena_engine
 ```
 
 Open `http://localhost:8080` in your browser. For a fast bracket dry-run (2-minute Preliminary, 1-minute bracket rounds):
