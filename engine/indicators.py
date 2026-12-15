@@ -49,9 +49,10 @@ def bollinger_bands(closes: List[float], period: int = 20, std_mult: float = 2.0
 
 
 def aggregate_3m_candles(candles_1m: List[Dict[str, float]]) -> List[Dict[str, float]]:
-    """Group 1m candles into 3m OHLCV bars cleanly."""
+    """Group 1m candles into 3m OHLCV bars anchored to the latest 1m bar."""
     out: List[Dict[str, float]] = []
-    for i in range(0, len(candles_1m) - 2, 3):
+    start = len(candles_1m) % 3
+    for i in range(start, len(candles_1m) - 2, 3):
         grp = candles_1m[i : i + 3]
         out.append(
             {
@@ -350,10 +351,10 @@ def evaluate_max_setup(
         raw_lev = 2.0 + cf * 5.0
         if atr_15 > 1.4:
             raw_lev *= 0.75
-        rec_lev = max(2, min(int(round(raw_lev)), max_lev_cap, 7))
+        rec_lev = max(1, min(int(round(raw_lev)), max_lev_cap, 7))
         # Ensure SL stays safely inside liquidation cushion (< 55% of max lev distance)
-        max_safe_lev = max(2, int(55.0 / max(1.0, sl_pct)))
-        rec_lev = max(2, min(rec_lev, max_safe_lev, max_lev_cap))
+        max_safe_lev = max(1, int(55.0 / max(1.0, sl_pct)))
+        rec_lev = max(1, min(max_lev_cap, max(2, min(rec_lev, max_safe_lev))))
         risk_budget_pct = 2.2 + cf * 1.4
 
         if best is None or total_score > best["total_score"]:

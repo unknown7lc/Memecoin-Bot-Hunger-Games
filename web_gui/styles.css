@@ -885,7 +885,13 @@ select:focus-visible {
 }
 
 .data-table.compact {
-  min-width: 480px;
+  min-width: 0;
+  font-size: 0.77rem;
+}
+
+.data-table.compact th,
+.data-table.compact td {
+  padding: 0.45rem 0.42rem;
 }
 
 .data-table th {
@@ -1608,5 +1614,17 @@ select:focus-visible {
 
   .modal-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .chart-axis-tag {
+    font-size: 0.62rem;
+    padding: 1px 5px;
+  }
+
+  .chart-axis-tag.bot-right {
+    max-width: calc(100% - 76px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }

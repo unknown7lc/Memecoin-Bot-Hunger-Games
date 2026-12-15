@@ -14,7 +14,7 @@ from engine.arena_engine import ArenaEngine
 from engine.champion_live import LiveChampionRunner, format_hl_trigger_price, load_champion_config
 from engine.db import TournamentDB
 from engine.hyperliquid_feed import HyperliquidFeed, evaluate_l2_execution
-from engine.indicators import adx, atr_pct, compute_mtf_regime, evaluate_max_setup
+from engine.indicators import adx, aggregate_3m_candles, atr_pct, compute_mtf_regime, evaluate_max_setup
 from engine.paper_trader import PaperTrader, build_max_bot_config, downsample_history
 
 
@@ -644,4 +644,73 @@ def test_paper_trader_roundtrip_entry_fee_and_targeted_l2book(tmp_path):
     assert snap["per_coin_stats"][0]["net_pnl_usd"] < 0
     assert "fee_drag_pct" in snap
     assert "calmar_ratio" in snap
+    db.close()
+
+
+def test_short_exits_and_3m_tail_alignment(tmp_path):
+    # 181 1m bars must include the latest live bar in the final 3m candle
+    c1_181 = _make_trend_candles(1.0, count=181, step_sec=60, direction=1, drift_per_bar=0.001)
+    c3 = aggregate_3m_candles(c1_181)
+    assert len(c3) == 60
+    assert c3[-1]["c"] == c1_181[-1]["c"]
+
+    # Zero-variance candles must not raise division errors
+    zero_c = [{"t": float(i * 60_000), "o": 1.0, "h": 1.0, "l": 1.0, "c": 1.0, "v": 0.0} for i in range(80)]
+    assert evaluate_max_setup(zero_c, zero_c, zero_c, zero_c, {"coin": "DOGE", "day_volume_usd": 10_000_000.0, "max_leverage": 1}, build_max_bot_config()) is None
+
+    # Symmetric SHORT breakeven & delayed trailing stops across PaperTrader and LiveChampionRunner
+    cfg = TournamentConfig()
+    db = TournamentDB(tmp_path / "short_exits.db")
+    feed = HyperliquidFeed(cfg.memecoins)
+    now = 1_800_000_000.0
+    s1, s5, s15, s1h = _make_max_bull_dataset(1.0, direction=-1)
+    feed.active_coins = ["kBONK"]
+    feed.markets = {
+        "kBONK": {
+            "coin": "kBONK", "mark_px": s5[-1]["c"], "day_volume_usd": 15_000_000.0,
+            "funding_rate": 0.0, "max_leverage": 10, "sz_decimals": 0, "listing_age_days": 120,
+            "is_new_token": False, "change_15m_pct": -1.2, "updated_at": now,
+        }
+    }
+    feed.candles_1m["kBONK"] = s1
+    feed.candles_5m["kBONK"] = s5
+    feed.candles_15m["kBONK"] = s15
+    feed.candles_1h["kBONK"] = s1h
+    books = {"kBONK": _make_l2_book(s5[-1]["c"], spread_bps=4.0, level_usd=5000.0)}
+
+    trader = PaperTrader(db, feed, build_max_bot_config(), cfg)
+    trader.step_sync(now=now, books_by_coin=books)
+    pos = db.conn.execute("SELECT * FROM paper_positions WHERE variant = 'max'").fetchone()
+    assert pos is not None and pos["side"] == "SHORT"
+    entry = float(pos["entry_price"])
+
+    feed.markets["kBONK"]["mark_px"] = entry * 0.981
+    trader.check_exits(now + 2, books_by_coin=books)
+    feed.markets["kBONK"]["mark_px"] = entry * 0.9948
+    trader.check_exits(now + 4, books_by_coin=books)
+    snap = trader.get_snapshot()["variants"]["max"]
+    assert snap["exit_reason_counts"].get("BREAKEVEN_STOP") == 1
+    assert snap["wins"] == 1
+
+    feed.markets["kBONK"]["mark_px"] = s5[-1]["c"]
+    trader.step_sync(now=now + 100, books_by_coin=books)
+    pos2 = db.conn.execute("SELECT * FROM paper_positions WHERE variant = 'max'").fetchone()
+    assert pos2 is not None and pos2["side"] == "SHORT"
+    entry2 = float(pos2["entry_price"])
+    feed.markets["kBONK"]["mark_px"] = entry2 * 0.964
+    trader.check_exits(now + 102, books_by_coin=books)
+    feed.markets["kBONK"]["mark_px"] = entry2 * 0.985
+    trader.check_exits(now + 104, books_by_coin=books)
+    snap2 = trader.get_snapshot()["variants"]["max"]
+    assert snap2["exit_reason_counts"].get("TRAILING_STOP") == 1
+    assert snap2["wins"] == 2
+
+    runner = LiveChampionRunner(build_max_bot_config(), cfg=cfg, dry_run=True, state_path=tmp_path / "live_short.json")
+    runner.feed.markets["kBONK"] = {"coin": "kBONK", "mark_px": 1.0, "sz_decimals": 0, "is_new_token": False}
+    runner.tracked_positions["kBONK"] = runner._build_position_record("kBONK", "SHORT", 1.0, 20.0, 5.0, 4, False, now)
+    runner.feed.markets["kBONK"]["mark_px"] = 0.964
+    asyncio.run(runner.on_mids_tick({"kBONK": 0.964}, now + 2))
+    runner.feed.markets["kBONK"]["mark_px"] = 0.985
+    asyncio.run(runner.on_mids_tick({"kBONK": 0.985}, now + 4))
+    assert "kBONK" not in runner.tracked_positions
     db.close()

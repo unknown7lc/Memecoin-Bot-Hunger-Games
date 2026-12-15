@@ -71,7 +71,8 @@
   };
 
   function fmtInr(usd, fx) {
-    return "₹" + Math.round(Number(usd || 0) * Number(fx || 93.02)).toLocaleString("en-IN");
+    const rounded = Math.round(Number(usd || 0) * Number(fx || 93.02)) || 0;
+    return "₹" + rounded.toLocaleString("en-IN");
   }
 
   function fmtDual(usd, fx) {
@@ -166,7 +167,7 @@
       </svg>
       <span class="chart-axis-tag top-left">$${max.toFixed(2)}</span>
       <span class="chart-axis-tag bot-left">$${min.toFixed(2)}</span>
-      <span class="chart-axis-tag top-right">Start $${baselineUsd.toFixed(2)} · Now $${latest.toFixed(2)} · Max DD ${Number(maxDdPct || 0).toFixed(2)}%</span>
+      <span class="chart-axis-tag top-right">Now $${latest.toFixed(2)} · Max DD ${Number(maxDdPct || 0).toFixed(2)}%</span>
       ${spanLabel ? `<span class="chart-axis-tag bot-right">${escHtml(spanLabel)}</span>` : ""}
     </div>`;
   }
@@ -352,14 +353,17 @@
             const roe = p.margin_usd > 0 ? (upnl / p.margin_usd) * 100 : 0;
             const uCls = upnl >= 0 ? "pos-text" : "neg-text";
             const protLabel = p.trail_armed
-              ? "Protected · Trail Armed"
-              : (p.breakeven_armed ? "Protected · BE Locked" : "Protected · WS Active");
+              ? "Trail Armed"
+              : (p.breakeven_armed ? "BE Locked" : "WS Active");
+            const protTitle = p.trail_armed
+              ? "Protected: Trailing stop armed"
+              : (p.breakeven_armed ? "Protected: Breakeven stop locked" : "Protected: Sub-second WS stop active");
             return `<tr>
               <td><strong>${escHtml(p.coin)}</strong></td>
               <td class="${p.side === "LONG" ? "pos-text" : "neg-text"}">${p.leverage}x ${escHtml(p.side)}</td>
               <td class="mono">${fmtPx(p.entry_price)}</td>
               <td class="mono">${fmtPx(p.mark_price)}</td>
-              <td><span class="prot-pill">${protLabel}</span></td>
+              <td><span class="prot-pill" title="${protTitle}">${protLabel}</span></td>
               <td class="mono ${uCls}">${upnl >= 0 ? "+" : ""}$${upnl.toFixed(2)} (${roe >= 0 ? "+" : ""}${roe.toFixed(1)}%)</td>
             </tr>`;
           })
