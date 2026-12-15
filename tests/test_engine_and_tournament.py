@@ -161,3 +161,23 @@ def test_live_champion_kill_switch():
     triggered = asyncio.run(runner.check_kill_switch(950.0 / cfg.usd_inr_rate, []))
     assert triggered is True
     assert runner.kill_switch_triggered is True
+
+
+def test_initialize_missing_bots_json_raises(tmp_path, monkeypatch):
+    import pytest
+
+    cfg = TournamentConfig()
+    eng = ArenaEngine(cfg=cfg, db_path=tmp_path / "missing_bots.db", bots_path=tmp_path / "does_not_exist.json")
+
+    async def _noop(*args, **kwargs):
+        return cfg.usd_inr_rate
+
+    monkeypatch.setattr(eng.feed, "fetch_usd_inr_rate", _noop)
+    monkeypatch.setattr(eng.feed, "refresh_metadata", _noop)
+    monkeypatch.setattr(eng.feed, "refresh_candles", _noop)
+
+    try:
+        with pytest.raises(FileNotFoundError):
+            asyncio.run(eng.initialize(reset_db=True))
+    finally:
+        eng.db.close()
